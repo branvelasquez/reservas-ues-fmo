@@ -1,7 +1,5 @@
 
-/* =========================================
-   PÁGINA DE SOLICITUDES
-   ========================================= */
+/*PÁGINA DE SOLICITUDES*/
 
 .solicitudes-page {
   width: 100%;
@@ -60,9 +58,7 @@
   font-size: 20px;
 }
 
-/* =========================================
-   TARJETAS DE RESUMEN
-   ========================================= */
+/*TARJETAS DE RESUMEN*/
 
 .request-summary {
   display: grid;
@@ -139,9 +135,7 @@
   opacity: 0.8;
 }
 
-/* =========================================
-   PANEL Y LISTADO
-   ========================================= */
+/*PANEL Y LISTADO*/
 
 .requests-panel {
   border: 1px solid var(--border-color, #344b65);
@@ -166,9 +160,7 @@
   margin: 0;
 }
 
-/* =========================================
-   FILTROS Y BÚSQUEDA
-   ========================================= */
+/*FILTROS Y BÚSQUEDA*/
 
 .requests-filters {
   display: flex;
@@ -225,9 +217,7 @@
   outline: none;
 }
 
-/* =========================================
-   TABLA
-   ========================================= */
+/*TABLA*/
 
 .requests-table-wrapper {
   width: 100%;
@@ -265,9 +255,7 @@
   color: var(--text-primary, #f4f7fb);
 }
 
-/* =========================================
-   ESTADO VACÍO
-   ========================================= */
+/*ESTADO VACÍO*/
 
 .empty-state {
   display: flex;
@@ -321,9 +309,7 @@
   color: white;
 }
 
-/* =========================================
-   MODAL
-   ========================================= */
+/*MODAL*/
 
 .modal-overlay {
   position: fixed;
@@ -383,9 +369,7 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* =========================================
-   FORMULARIO
-   ========================================= */
+/*FORMULARIO*/
 
 .form-grid {
   display: grid;
@@ -447,9 +431,7 @@
   grid-column: 1 / -1;
 }
 
-/* =========================================
-   AVISO DEL FORMULARIO
-   ========================================= */
+/*AVISO DEL FORMULARIO*/
 
 .form-notice {
   margin-top: 25px;
@@ -471,9 +453,7 @@
   margin-top: 6px;
 }
 
-/* =========================================
-   BOTONES DEL MODAL
-   ========================================= */
+/*BOTONES DEL MODAL*/
 
 .modal-actions {
   display: flex;
@@ -528,9 +508,7 @@
   opacity: 0.7;
 }
 
-/* =========================================
-   ESTADOS DE LAS SOLICITUDES
-   ========================================= */
+/*ESTADOS DE LAS SOLICITUDES*/
 
 .request-status {
   display: inline-block;
@@ -566,9 +544,7 @@
   color: #596579;
 }
 
-/* =========================================
-   MENSAJES Y ARCHIVOS
-   ========================================= */
+/*MENSAJES Y ARCHIVOS*/
 
 .form-error {
   margin-top: 18px;
@@ -611,9 +587,7 @@
   cursor: pointer;
 }
 
-/* =========================================
-   RESPONSIVE
-   ========================================= */
+/*RESPONSIVE*/
 
 @media (max-width: 1050px) {
   .request-summary {
@@ -661,9 +635,7 @@
   }
 }
 
-/* =========================================
-   ACCIONES DE SOLICITUDES
-   ========================================= */
+/*ACCIONES DE SOLICITUDES*/
 
 .request-actions {
   display: flex;
@@ -721,9 +693,7 @@
   background: #ffd0d0;
 }
 
-/* =========================================
-   DETALLE DE SOLICITUD
-   ========================================= */
+/*DETALLE DE SOLICITUD*/
 
 .detail-modal {
   width: min(820px, 100%);
@@ -823,9 +793,7 @@
   min-height: 115px;
 }
 
-/* =========================================
-   RESPONSIVE - ACCIONES Y DETALLES
-   ========================================= */
+/*RESPONSIVE - ACCIONES Y DETALLES*/
 
 @media (max-width: 650px) {
   .request-actions {

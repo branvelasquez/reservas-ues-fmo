@@ -12,9 +12,7 @@
   background: var(--background-color, #f5f7fb);
 }
 
-/* ==========================================
-   CONTENEDOR PRINCIPAL
-========================================== */
+/*CONTENEDOR PRINCIPAL*/
 
 .login-container {
   position: relative;
@@ -30,9 +28,7 @@
   background: var(--background-color, #f5f7fb);
 }
 
-/* ==========================================
-   PANEL INSTITUCIONAL
-========================================== */
+/*PANEL INSTITUCIONAL*/
 
 .brand-section {
   position: relative;
@@ -167,9 +163,7 @@
   letter-spacing: 0.5px;
 }
 
-/* ==========================================
-   FORMULARIO
-========================================== */
+/*FORMULARIO*/
 
 .form-section {
   display: flex;
@@ -216,9 +210,7 @@
   line-height: 1.6;
 }
 
-/* ==========================================
-   CAMPOS
-========================================== */
+/*CAMPOS*/
 
 .form-group {
   display: flex;
@@ -256,9 +248,7 @@
   box-shadow: 0 0 0 3px rgba(36, 91, 145, 0.10);
 }
 
-/* ==========================================
-   CONTRASEÑA
-========================================== */
+/*CONTRASEÑA*/
 
 .password-wrapper {
   position: relative;
@@ -285,9 +275,7 @@
   color: #b18b2e;
 }
 
-/* ==========================================
-   RECUPERAR CONTRASEÑA
-========================================== */
+/*RECUPERAR CONTRASEÑA*/
 
 .forgot-password {
   display: flex;
@@ -311,9 +299,7 @@
   text-decoration: underline;
 }
 
-/* ==========================================
-   BOTÓN DE INICIO
-========================================== */
+/*BOTÓN DE INICIO*/
 
 .login-button {
   width: 100%;
@@ -334,9 +320,7 @@
   box-shadow: 0 8px 18px rgba(23, 62, 105, 0.23);
 }
 
-/* ==========================================
-   MENSAJES
-========================================== */
+/*MENSAJES*/
 
 .form-message {
   margin-top: 18px;
@@ -349,9 +333,7 @@
   background: #edf4fb;
 }
 
-/* ==========================================
-   SOLICITUD DE ACCESO
-========================================== */
+/*SOLICITUD DE ACCESO*/
 
 .access-section {
   margin-top: 32px;
@@ -379,9 +361,7 @@
   text-decoration: underline;
 }
 
-/* ==========================================
-   DEMOSTRACIÓN
-========================================== */
+/*DEMOSTRACIÓN*/
 
 .demo-section {
   display: flex;
@@ -418,9 +398,7 @@
   color: #245b91;
 }
 
-/* ==========================================
-   PIE
-========================================== */
+/*PIE*/
 
 .form-footer {
   display: flex;
@@ -432,9 +410,7 @@
   text-align: center;
 }
 
-/* ==========================================
-   MODO OSCURO
-========================================== */
+/*MODO OSCURO*/
 
 :host-context(.dark-theme) {
   --background-color: #0b1d33;
@@ -495,9 +471,7 @@
   color: #d7b65d;
 }
 
-/* ==========================================
-   RESPONSIVE
-========================================== */
+/*RESPONSIVE*/
 
 @media (max-width: 1100px) {
   .login-container {

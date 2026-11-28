@@ -1003,9 +1003,7 @@ form {
 }
 
 
-/* =========================================
-   AJUSTES VISUALES GENERALES
-   ========================================= */
+/*AJUSTES VISUALES GENERALES*/
 
 * {
   box-sizing: border-box;
@@ -1016,9 +1014,7 @@ input {
   font: inherit;
 }
 
-/* =========================================
-   LOGIN Y SOLICITUD DE ACCESO
-   ========================================= */
+/*LOGIN Y SOLICITUD DE ACCESO*/
 
 .app-shell > app-login,
 .app-shell > app-access-request {
@@ -1225,9 +1221,7 @@ input {
   font-size: 13px;
 }
 
-/* =========================================
-   SIDEBAR
-   ========================================= */
+/*SIDEBAR*/
 
 .sidebar {
   width: 270px;
@@ -1559,9 +1553,7 @@ input {
 }
 
 
-/* =========================================
-   DASHBOARD - DISEÑO PRINCIPAL
-   ========================================= */
+/*DASHBOARD - DISEÑO PRINCIPAL*/
 
 .dashboard-layout {
   display: flex;

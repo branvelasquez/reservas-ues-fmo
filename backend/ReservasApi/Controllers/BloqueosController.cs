@@ -9,7 +9,7 @@ namespace ReservasApi.Controllers;
 
 [ApiController]
 [Route("api/bloqueos")]
-[Authorize]
+[Authorize] //requiere sesión iniciada para consultar o crear bloqueos (req no funcional 3)
 public class BloqueosController : ControllerBase
 {
     private readonly ReservasDbContext _db;
@@ -22,6 +22,7 @@ public class BloqueosController : ControllerBase
     private short RoleId => short.Parse(User.FindFirstValue(ClaimTypes.Role) ?? "4");
 
     [HttpGet]
+    //consulta bloqueos activos de mantenimiento o indisponibilidad req 6, 16 y 27
     public async Task<IActionResult> Listar([FromQuery] int? id_espacio)
     {
         var q = _db.Bloqueos.AsNoTracking().Include(b => b.Espacio).Where(b => b.Activo);
@@ -39,8 +40,7 @@ public class BloqueosController : ControllerBase
             fecha_inicio = b.Inicio.ToString("yyyy-MM-dd HH:mm"),
             fecha_fin = b.Fin.ToString("yyyy-MM-dd HH:mm"),
             motivo_bloqueo = b.Motivo,
-            activo = b.Activo
-        }).ToListAsync();
+            activo = b.Activo}).ToListAsync();
         
         return Ok(list);
     }
@@ -48,8 +48,10 @@ public class BloqueosController : ControllerBase
     public record CrearBloqueoDto(int IdEspacio, string FechaInicio, string FechaFin, string MotivoBloqueo);
 
     [HttpPost]
+    //req 16 y 27, rn 7 y 12 registrar un bloqueo temporal por mantenimiento con motivo y rango de fechas 
     public async Task<IActionResult> Crear([FromBody] CrearBloqueoDto body)
     {
+        //solo el encargadi (rol 3) puede bloquear espacios req 1 y req no funcional 3
         if (RoleId != 3)
         {
             return Forbid();
@@ -58,15 +60,29 @@ public class BloqueosController : ControllerBase
         {
             return BadRequest(new { error = "Fechas inválidas" });
         }   
+        //valida que la fecha/hora de fin sea posterior a la de inicio req 16 y 27
         if (fin <= ini)
         {
             return BadRequest(new { error = "fecha_fin debe ser mayor que fecha_inicio" });  
         } 
+
+        //exige motivo obligatorio para el bloqueo req 16 y 27
         if (string.IsNullOrWhiteSpace(body.MotivoBloqueo))
         {
             return BadRequest(new { error = "El motivo es obligatorio" });
         }
-            
+        
+        //verifica que el espacio exista y pertenezca al encargado autenticado rn 12
+        var espacio = await _db.Espacios.AsNoTracking().FirstOrDefaultAsync(e => e.IdEspacio == body.IdEspacio);
+        if (espacio is null)
+        {
+            return BadRequest(new { error = "El espacio indicado no existe" });
+        }
+        if (espacio.IdEncargado != UserId)
+        {
+            return Forbid();
+        }
+
         var b = new BloqueoModel
         {
             IdEspacio = body.IdEspacio,

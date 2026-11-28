@@ -1,7 +1,5 @@
 
-/* ==========================================
-   SELECCIÓN DE PERFIL
-========================================== */
+/*SELECCIÓN DE PERFIL*/
 
 .role-selection-container {
   width: 100%;
@@ -243,9 +241,7 @@
   color: #9aafc5;
 }
 
-/* ==========================================
-   RESPONSIVE
-========================================== */
+/*RESPONSIVE*/
 
 @media (max-width: 600px) {
   .role-selection-container {

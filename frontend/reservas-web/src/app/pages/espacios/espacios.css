@@ -491,9 +491,7 @@
   }
 }
 
-/* ==========================================
-   INFORMACIÓN OPERATIVA DE LOS ESPACIOS
-========================================== */
+/*INFORMACIÓN OPERATIVA DE LOS ESPACIOS*/
 
 .space-operational-status {
   display: flex;
@@ -563,9 +561,7 @@
   background: #929ba8;
 }
 
-/* ==========================================
-   EQUIPAMIENTO E INCIDENCIAS
-========================================== */
+/*EQUIPAMIENTO E INCIDENCIAS*/
 
 .space-extra-info {
   padding: 13px 0;
@@ -660,9 +656,7 @@
   flex-direction: column;
 }
 
-/* ==========================================
-   AJUSTES PARA TARJETAS MÁS COMPLETAS
-========================================== */
+/*AJUSTES PARA TARJETAS MÁS COMPLETAS*/
 
 .espacio-card {
   height: 100%;
@@ -672,9 +666,7 @@
   margin-top: auto;
 }
 
-/* ==========================================
-   MODO RESPONSIVO
-========================================== */
+/*MODO RESPONSIVO*/
 
 @media (max-width: 700px) {
   .space-operational-status,

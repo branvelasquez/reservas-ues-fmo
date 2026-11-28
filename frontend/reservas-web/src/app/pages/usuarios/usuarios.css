@@ -1,7 +1,5 @@
 
-/* =========================================
-   CONTENEDOR GENERAL
-========================================= */
+/*CONTENEDOR GENERAL*/
 
 .usuarios-container {
   width: 100%;
@@ -10,9 +8,7 @@
   box-sizing: border-box;
 }
 
-/* =========================================
-   ENCABEZADO
-========================================= */
+/*ENCABEZADO*/
 
 .page-header {
   display: flex;
@@ -49,9 +45,7 @@
   line-height: 1.6;
 }
 
-/* =========================================
-   BOTONES
-========================================= */
+/*BOTONES*/
 
 .btn-primary {
   display: inline-flex;
@@ -94,9 +88,7 @@
   background: var(--background-color);
 }
 
-/* =========================================
-   TARJETAS DE INDICADORES
-========================================= */
+/*TARJETAS DE INDICADORES*/
 
 .stats-grid {
   display: grid;
@@ -176,9 +168,7 @@
   font-size: 11px;
 }
 
-/* =========================================
-   PANEL GENERAL
-========================================= */
+/*PANEL GENERAL*/
 
 .panel {
   background: var(--surface-color);
@@ -228,9 +218,7 @@
   border-radius: 50%;
 }
 
-/* =========================================
-   FILTROS
-========================================= */
+/*FILTROS*/
 
 .filters-container {
   display: grid;
@@ -329,9 +317,7 @@
   font-size: 18px;
 }
 
-/* =========================================
-   TABLA
-========================================= */
+/*TABLA*/
 
 .table-responsive {
   width: 100%;
@@ -545,9 +531,7 @@
   margin-top: 18px;
 }
 
-/* =========================================
-   PIE DE TABLA
-========================================= */
+/*PIE DE TABLA*/
 
 .table-footer {
   display: flex;
@@ -564,9 +548,7 @@
   color: var(--text-secondary);
 }
 
-/* =========================================
-   MODAL
-========================================= */
+/*MODAL*/
 
 .modal-overlay {
   position: fixed;
@@ -786,9 +768,7 @@
   min-width: 155px;
 }
 
-/* =========================================
-   PIE DE PÁGINA
-========================================= */
+/*PIE DE PÁGINA*/
 
 .report-footer {
   display: flex;
@@ -799,9 +779,7 @@
   font-size: 10px;
 }
 
-/* =========================================
-   RESPONSIVE
-========================================= */
+/*RESPONSIVE*/
 
 @media (max-width: 1100px) {
   .stats-grid {

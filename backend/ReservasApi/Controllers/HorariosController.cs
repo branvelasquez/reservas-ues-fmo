@@ -9,7 +9,7 @@ namespace ReservasApi.Controllers;
 
 [ApiController]
 [Route("api/horarios")]
-[Authorize]
+[Authorize] //requiere autentificacion para consultar o registrar horario institucionales req nf 3
 public class HorariosController : ControllerBase
 {
     private readonly ReservasDbContext _db;
@@ -36,25 +36,29 @@ public class HorariosController : ControllerBase
     private static readonly TimeOnly TardeInicio = new(13, 0);
     private static readonly TimeOnly TardeFin = new(16, 0);
 
-    //jornada institucional: 07:00-12:00 o 13:00-16:00 sin cruzar franjas
+    //valida que el horario este dentro de la jornada institucional: 07:00-12:00 o 13:00-16:00 ( req 21, rn 1 y req no funcional 4)
     private static bool EstaDentroDeJornada(TimeOnly inicio, TimeOnly fin) 
     { 
         return (inicio >= MananaInicio && fin <= MananaFin) || (inicio >= TardeInicio && fin <= TardeFin);
     }
 
     [HttpGet]
-    public async Task<IActionResult> Listar([FromQuery] int? id_espacio)
+    //req 21, 31 lista horarios institucionales filtrados por espacio, conservando ciclos anteriores
+    public async Task<IActionResult> Listar([FromQuery] int? id_espacio, [FromQuery] int? id_ciclo) //filtro opcional por ciclo para consultar historial de ciclos req 31
     {
-        var q = _db.HorariosInstitucionales.AsNoTracking()
-            .Include(h => h.Espacio)
-            .Include(h => h.Ciclo)
-            .AsQueryable();
+        var q = _db.HorariosInstitucionales.AsNoTracking().Include(h => h.Espacio).Include(h => h.Ciclo).AsQueryable();
 
         if (id_espacio is > 0)
         {
             q = q.Where(h => h.IdEspacio == id_espacio);   
         }
 
+        //req 31 y rn 13 permite filtrar por ciclo sin borrar ni sobreescribir horarios de ciclos previos
+        if (id_ciclo is > 0)
+        {
+            q = q.Where(h => h.IdCiclo == id_ciclo);
+        }
+        
         var list = await q.OrderBy(h => h.DiaSemana).ThenBy(h => h.HoraInicio).Select(h => new
         {
             id_horario = h.IdHorario,
@@ -72,16 +76,17 @@ public class HorariosController : ControllerBase
         return Ok(list);
     }
 
+
     [HttpGet("ciclos")]
+    //lista ciclos registrados para consultar o registrar horarios de ciclos actuales/anteriores req 21 y 31, rn 13
     public async Task<IActionResult> Ciclos() =>
-        Ok(await _db.Ciclos.AsNoTracking().OrderByDescending(c => c.FechaInicio)
-            .Select(c => new
-            {
-                id_ciclo = c.IdCiclo,
-                nombre_ciclo = c.Nombre,
-                fecha_inicio = c.FechaInicio.ToString("yyyy-MM-dd"),
-                fecha_fin = c.FechaFin.ToString("yyyy-MM-dd")
-            }).ToListAsync());
+        Ok(await _db.Ciclos.AsNoTracking().OrderByDescending(c => c.FechaInicio).Select(c => new
+        {
+            id_ciclo = c.IdCiclo,
+            nombre_ciclo = c.Nombre,
+            fecha_inicio = c.FechaInicio.ToString("yyyy-MM-dd"),
+            fecha_fin = c.FechaFin.ToString("yyyy-MM-dd")
+        }).ToListAsync());
 
     public record CrearHorarioBody(
         int IdEspacio,
@@ -94,8 +99,10 @@ public class HorariosController : ControllerBase
     );
 
     [HttpPost]
+    //registra horarios institucionales del ciclo para un espacio asignado, req 21 y 31, rn 13 
     public async Task<IActionResult> Crear([FromBody] CrearHorarioBody body)
     {
+         //req 1 y 3 solo el rol de encargado (rol 3) puede registrar horarios institucionales
         if (RoleId != 3)
         {
             return Forbid();   
@@ -106,6 +113,12 @@ public class HorariosController : ControllerBase
             return BadRequest(new { error = "Selecciona al menos un día" });   
         }
 
+        //valida que asignatura y docente titular no estén vacíos
+        if (string.IsNullOrWhiteSpace(body.Asignatura) || string.IsNullOrWhiteSpace(body.DocenteTitular))
+        {
+            return BadRequest(new { error = "La asignatura y el docente titular son obligatorios" });
+        }
+
         if (!TimeOnly.TryParse(body.HoraInicio, out var hi) || !TimeOnly.TryParse(body.HoraFin, out var hf))
         {
             return BadRequest(new { error = "Horas inválidas" });
@@ -114,17 +127,19 @@ public class HorariosController : ControllerBase
         {
             return BadRequest(new { error = "La hora fin debe ser mayor que la de inicio" });
         }
+        //verifica jornada institucional permitida req 21 y rn 4
         if (!EstaDentroDeJornada(hi, hf))
         {
             return BadRequest(new { error = "El horario debe estar dentro de la jornada institucional (7:00-12:00 o 13:00-16:00)" });
         }
-
         var espacio = await _db.Espacios.AsNoTracking().FirstOrDefaultAsync(e => e.IdEspacio == body.IdEspacio);
+        
         if (espacio is null)
         { 
             return BadRequest(new { error = "Espacio no existe" });
         }
 
+        //verifica que el espacio pertenezca al encargado autentificado req 1 y rn 12
         if (espacio.IdEncargado != UserId) 
         {
             return Forbid();
@@ -149,11 +164,13 @@ public class HorariosController : ControllerBase
             cicloId = ciclo.IdCiclo;
         }
 
+        //agrega nuevos horarios sin modificar ni sobreescribir registros anteriores req 21 y 31, rn 13
         var creados = new List<HorarioInstitucionalModel>();
         foreach (var d in body.Dias.Distinct())
         {
             if(!DiasPorNumero.TryGetValue(d, out var diaNombre))continue;
 
+                //impide registrar horarios institucionales que se traslapen en el mismo espacio, ciclo y día req 21
                 var hayTraslape = await _db.HorariosInstitucionales.AnyAsync(h =>
                 h.IdEspacio == body.IdEspacio &&
                 h.IdCiclo == cicloId &&
