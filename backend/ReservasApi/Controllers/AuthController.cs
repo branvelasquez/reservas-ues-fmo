@@ -73,8 +73,13 @@ public class AuthController : ControllerBase
                 user = u
             });
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
+            // Evita duplicidad de cuentas en el mismo correo (req 22)
             return Conflict(new { error = ex.Message });
         }
         catch (Exception ex)

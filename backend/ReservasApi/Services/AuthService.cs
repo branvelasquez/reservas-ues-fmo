@@ -48,11 +48,13 @@ public class AuthService
 
     public async Task<LoginResponse?> LoginAsync(string correo, string pass)
     {
+
         var user = await _db.Usuarios.Include(u => u.Rol)
             .FirstOrDefaultAsync(u => u.CorreoInstitucional.ToLower() == correo.ToLower());
 
         // Solo estado_cuenta = 'activa' puede entrar (CHECK de la BD)
         if (user is null || user.EstadoCuenta != "activa") return null;
+
         if (!OkPassword(correo, pass, user.ContrasenaHash)) return null;
 
         var dto = new AuthUserDto(
@@ -98,10 +100,12 @@ public class AuthService
         // contrasena_hash es NOT NULL → placeholder hasta que confirme y cree su clave
         var placeholderHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"));
 
+
         var u = new UsuarioModel
         {
             IdRol = idRol,
             Nombre = nombre.Trim(),
+
             CorreoInstitucional = correo.Trim(),
             ContrasenaHash = placeholderHash,
             EstadoCuenta = "pendiente_verificacion", // DEFAULT de la BD
@@ -307,7 +311,8 @@ public class AuthService
 
     private string MakeToken(AuthUserDto u)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_cfg["Jwt:Key"]!));
+        var keyText = _cfg["Jwt:Key"] ?? "UES_FMO_Reservas_Clave_Secreta_Minimo_32_Caracteres_2026";
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(keyText));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
         var hours = int.Parse(_cfg["Jwt:ExpiresHours"] ?? "8");
         var claims = new[]
@@ -319,8 +324,11 @@ public class AuthService
             new Claim("nombre_rol", u.NombreRol)
         };
         var token = new JwtSecurityToken(
-            _cfg["Jwt:Issuer"], _cfg["Jwt:Audience"], claims,
-            expires: DateTime.UtcNow.AddHours(hours), signingCredentials: creds);
+            _cfg["Jwt:Issuer"] ?? "ReservasApi",
+            _cfg["Jwt:Audience"] ?? "ReservasClient",
+            claims,
+            expires: DateTime.UtcNow.AddHours(hours),
+            signingCredentials: creds);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
