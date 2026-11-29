@@ -73,10 +73,14 @@ public class AuthController : ControllerBase
             
             return StatusCode(201, new { message = "Cuenta creada. Ya puedes iniciar sesión.", user = u });
         }
-        catch (InvalidOperationException ex)
+        catch (ArgumentException ex)
         {
-            //evita duplicidad de cuantas en el mismo correo req 22
-            return Conflict(new { error = ex.Message });
+            return BadRequest(new { error = ex.Message });
+        }
+        catch(InvalidOperationException ex)
+        {
+            //evita duplicidad de cuentas en el mismo correo req 22
+            return Conflict(new {error = ex.Message });
         }
     }
 

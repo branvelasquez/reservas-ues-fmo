@@ -33,8 +33,7 @@ public class AuthService
 
     public async Task<LoginResponse?> LoginAsync(string correo, string pass)
     {
-        var user = await _db.Usuarios.Include(u => u.Rol)
-            .FirstOrDefaultAsync(u => u.CorreoInstitucional.ToLower() == correo.ToLower());
+        var user = await _db.Usuarios.Include(u => u.Rol).FirstOrDefaultAsync(u => u.CorreoInstitucional.ToLower() == correo.ToLower());
         if (user is null || user.EstadoCuenta == "desactivada") return null;
         if (!OkPassword(correo, pass, user.ContrasenaHash)) return null;
 
@@ -44,20 +43,28 @@ public class AuthService
 
     public async Task<AuthUserDto?> RegisterAsync(string nombre, string correo, string pass, short idRol = 1, int? idCarrera = null, int? idArea = null)
     {
-        if (await _db.Usuarios.AnyAsync(u => u.CorreoInstitucional.ToLower() == correo.ToLower()))
+       var correoNormalizado = correo.Trim().ToLowerInvariant();
+        if (await _db.Usuarios.AnyAsync(u => u.CorreoInstitucional.ToLower() == correoNormalizado))
             throw new InvalidOperationException("Ya existe un usuario con ese correo");
+
+        if (idRol is not (1 or 2))
+            throw new ArgumentException("Solo se permite registrar cuentas con rol de estudiante (1) o docente (2)");
+
+        int? carreraFinal = idRol == 1 ? idCarrera : null;
+        int? areaFinal = idRol == 2 ? idArea : null;
 
         var u = new UsuarioModel
         {
-            IdRol = 4,
-            Nombre = nombre,
-            CorreoInstitucional = correo,
+            IdRol = idRol,
+            Nombre = nombre.Trim(),
+            CorreoInstitucional = correoNormalizado,
             ContrasenaHash = BCrypt.Net.BCrypt.HashPassword(pass),
             EstadoCuenta = "activa",
-            IdCarrera = idCarrera,
-            IdArea = idArea,
+            IdCarrera = carreraFinal,
+            IdArea = areaFinal,
             CreadoEn = DateTime.UtcNow
         };
+            
         _db.Usuarios.Add(u);
         await _db.SaveChangesAsync();
         await _db.Entry(u).Reference(x => x.Rol).LoadAsync();
@@ -84,7 +91,8 @@ public class AuthService
 
     private string MakeToken(AuthUserDto u)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_cfg["Jwt:Key"]!));
+        var keyText = _cfg["Jwt:Key"] ?? "UES_FMO_Reservas_Clave_Secreta_Minimo_32_Caracteres_2026";
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(keyText));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
         var hours = int.Parse(_cfg["Jwt:ExpiresHours"] ?? "8");
         var claims = new[]
@@ -96,8 +104,11 @@ public class AuthService
             new Claim("nombre_rol", u.NombreRol)
         };
         var token = new JwtSecurityToken(
-            _cfg["Jwt:Issuer"], _cfg["Jwt:Audience"], claims,
-            expires: DateTime.UtcNow.AddHours(hours), signingCredentials: creds);
+            _cfg["Jwt:Issuer"] ?? "ReservasApi",
+            _cfg["Jwt:Audience"] ?? "ReservasClient",
+            claims,
+            expires: DateTime.UtcNow.AddHours(hours),
+            signingCredentials: creds);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
