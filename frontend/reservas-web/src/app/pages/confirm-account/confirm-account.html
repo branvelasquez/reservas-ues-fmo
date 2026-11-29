@@ -1,0 +1,93 @@
+<div class="login-container">
+  <section class="brand-section">
+    <div class="brand-content">
+      <div class="logo-placeholder"><span>UES</span></div>
+      <p class="institution-name">UNIVERSIDAD DE EL SALVADOR</p>
+      <p class="faculty-name">FACULTAD MULTIDISCIPLINARIA ORIENTAL</p>
+      <div class="brand-divider"></div>
+      <h1>Sistema de Reserva de Laboratorios y Aulas de Cómputo</h1>
+      <p class="brand-description">
+        Confirmá tu correo institucional y creá tu contraseña para activar la cuenta.
+      </p>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <div class="form-wrapper">
+      <div class="form-heading">
+        <span class="form-eyebrow">VERIFICACIÓN</span>
+        <h2>{{ step() === 'codigo' ? 'Confirmar correo' : 'Crear contraseña' }}</h2>
+        <p>
+          @if (step() === 'codigo') {
+            Ingresá el código de 6 dígitos que aparece en la consola del backend (o en tu correo).
+          } @else {
+            Elegí una contraseña segura (mínimo 8 caracteres).
+          }
+        </p>
+      </div>
+
+      @if (step() === 'codigo') {
+        <form (submit)="onConfirmarCodigo($event)">
+          <div class="form-group">
+            <label for="correo">Correo institucional</label>
+            <input id="correo" type="email" [(ngModel)]="correo" name="correo" required />
+          </div>
+          <div class="form-group">
+            <label for="codigo">Código de verificación</label>
+            <input id="codigo" type="text" [(ngModel)]="codigo" name="codigo" placeholder="123456" required />
+          </div>
+          <button type="submit" class="login-button" [disabled]="loading()">
+            {{ loading() ? 'Validando...' : 'Confirmar correo' }}
+          </button>
+          <button type="button" class="access-button" style="margin-top: 0.75rem;" (click)="reenviar()" [disabled]="loading()">
+            Reenviar código
+          </button>
+        </form>
+      } @else {
+        <form (submit)="onEstablecerContrasena($event)">
+          <div class="form-group">
+            <label for="pass">Nueva contraseña</label>
+            <div class="password-wrapper">
+              <input
+                id="pass"
+                [type]="showPassword() ? 'text' : 'password'"
+                [(ngModel)]="contrasenia"
+                name="contrasenia"
+                required
+              />
+              <button type="button" class="password-toggle" (click)="togglePassword()">
+                {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="pass2">Confirmar contraseña</label>
+            <input
+              id="pass2"
+              [type]="showPassword() ? 'text' : 'password'"
+              [(ngModel)]="confirmar"
+              name="confirmar"
+              required
+            />
+          </div>
+          <button type="submit" class="login-button" [disabled]="loading()">
+            {{ loading() ? 'Guardando...' : 'Activar cuenta' }}
+          </button>
+        </form>
+      }
+
+      @if (error()) {
+        <div class="form-message" style="color: #b91c1c; margin-top: 1rem;">{{ error() }}</div>
+      }
+      @if (message()) {
+        <div class="form-message" style="color: #166534; margin-top: 1rem;">{{ message() }}</div>
+      }
+
+      <div class="access-section">
+        <button type="button" class="access-button" (click)="showLogin()">
+          Volver al inicio de sesión
+        </button>
+      </div>
+    </div>
+  </section>
+</div>

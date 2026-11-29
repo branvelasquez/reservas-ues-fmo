@@ -67,6 +67,8 @@
             type="text"
             placeholder="Ingresá tu usuario o correo"
             autocomplete="username"
+            [(ngModel)]="correo"
+            name="correo"
             required
           />
         </div>
@@ -82,6 +84,8 @@
               [type]="showPassword() ? 'text' : 'password'"
               placeholder="Ingresá tu contraseña"
               autocomplete="current-password"
+              [(ngModel)]="contrasenia"
+              name="contrasenia"
               required
             />
 
@@ -104,14 +108,20 @@
           </button>
         </div>
 
-        <button type="submit" class="login-button">
-          Iniciar sesión
+        <button type="submit" class="login-button" [disabled]="loading()">
+          {{ loading() ? 'Ingresando...' : 'Iniciar sesión' }}
         </button>
 
       </form>
 
+      @if (error()) {
+        <div class="form-message" style="color: #b91c1c;">
+          {{ error() }}
+        </div>
+      }
+
       @if (message()) {
-        <div class="form-message">
+        <div class="form-message" style="color: #166534;">
           {{ message() }}
         </div>
       }

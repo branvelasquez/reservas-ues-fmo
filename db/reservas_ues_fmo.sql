@@ -936,3 +936,14 @@ INSERT INTO estado_solicitud (id_estado, codigo_estado, nombre_estado) VALUES
     (3, 'aprobada',           'Aprobada'),
     (4, 'rechazada',          'Rechazada'),
     (5, 'cancelada',          'Cancelada');
+
+-- Carreras y áreas de ejemplo para registro de estudiantes/docentes
+INSERT INTO carrera (nombre) VALUES
+    ('Ingeniería de Sistemas Informáticos'),
+    ('Ingeniería Industrial'),
+    ('Licenciatura en Informática');
+
+INSERT INTO area_academica (nombre) VALUES
+    ('Área de Informática'),
+    ('Área de Ingeniería'),
+    ('Área de Ciencias Básicas');
