@@ -1,28 +1,15 @@
-
 <div class="login-container">
   <section class="brand-section">
     <div class="brand-content">
-      <div class="logo-placeholder">
-        <span>UES</span>
-      </div>
-
-      <p class="institution-name">
-        UNIVERSIDAD DE EL SALVADOR
-      </p>
-
-      <p class="faculty-name">
-        FACULTAD MULTIDISCIPLINARIA ORIENTAL
-      </p>
-
+      <div class="logo-placeholder"><span>UES</span></div>
+      <p class="institution-name">UNIVERSIDAD DE EL SALVADOR</p>
+      <p class="faculty-name">FACULTAD MULTIDISCIPLINARIA ORIENTAL</p>
       <div class="brand-divider"></div>
-
       <h1>Sistema de Reserva de Laboratorios y Aulas de Cómputo</h1>
-
       <p class="brand-description">
         Plataforma institucional para la gestión y administración de
         solicitudes de reserva de espacios académicos.
       </p>
-
       <div class="project-tags">
         <span>PPI</span>
         <span>BD2</span>
@@ -47,6 +34,8 @@
             type="text"
             placeholder="Ingresá tu nombre completo"
             autocomplete="name"
+            [(ngModel)]="nombre"
+            name="nombre"
             required
           />
         </div>
@@ -58,9 +47,53 @@
             type="email"
             placeholder="ejemplo@ues.edu.sv"
             autocomplete="email"
+            [(ngModel)]="correo"
+            name="correo"
             required
           />
         </div>
+
+        <div class="form-group">
+          <label for="rol">Rol</label>
+          <select
+            id="rol"
+            name="rol"
+            [(ngModel)]="idRol"
+            (ngModelChange)="onRolChange()"
+            required
+          >
+            <option [ngValue]="1">Estudiante</option>
+            <option [ngValue]="2">Docente</option>
+          </select>
+        </div>
+
+        @if (idRol === 1) {
+          <div class="form-group">
+            <label for="carrera">Carrera</label>
+            <select id="carrera" name="carrera" [(ngModel)]="idCarrera" required>
+              @for (c of carreras; track c.idCarrera) {
+                <option [ngValue]="c.idCarrera">{{ c.nombre }}</option>
+              }
+            </select>
+            @if (carreras.length === 0 && !cargandoCatalogos()) {
+              <small style="color:#b91c1c;">No hay carreras en la BD. Ejecutá el seed SQL.</small>
+            }
+          </div>
+        }
+
+        @if (idRol === 2) {
+          <div class="form-group">
+            <label for="area">Área académica</label>
+            <select id="area" name="area" [(ngModel)]="idArea" required>
+              @for (a of areas; track a.idArea) {
+                <option [ngValue]="a.idArea">{{ a.nombre }}</option>
+              }
+            </select>
+            @if (areas.length === 0 && !cargandoCatalogos()) {
+              <small style="color:#b91c1c;">No hay áreas en la BD. Ejecutá el seed SQL.</small>
+            }
+          </div>
+        }
 
         <div class="access-notice">
           <strong>Importante</strong>
@@ -71,25 +104,26 @@
           </p>
         </div>
 
-        <button type="submit" class="login-button">
-          Enviar solicitud
+        <button type="submit" class="login-button" [disabled]="loading() || cargandoCatalogos()">
+          {{ loading() ? 'Enviando...' : 'Enviar solicitud' }}
         </button>
       </form>
 
+      @if (error()) {
+        <div class="form-message" style="color: #b91c1c; margin-top: 1rem;">
+          {{ error() }}
+        </div>
+      }
+
       @if (message()) {
-        <div class="form-message">
+        <div class="form-message" style="color: #166534; margin-top: 1rem;">
           {{ message() }}
         </div>
       }
 
       <div class="access-section">
         <p>¿Ya tenés una cuenta?</p>
-
-        <button
-          type="button"
-          class="access-button"
-          (click)="showLogin()"
-        >
+        <button type="button" class="access-button" (click)="showLogin()">
           Volver al inicio de sesión
         </button>
       </div>

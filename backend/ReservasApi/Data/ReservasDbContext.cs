@@ -53,7 +53,7 @@ public class ReservasDbContext : DbContext
             entity.ToTable("rol", "public");
             entity.HasKey(e => e.IdRol);
 
-            entity.Property(e => e.IdRol).HasColumnName("id_rol");
+            entity.Property(e => e.IdRol).HasColumnName("id_rol").ValueGeneratedNever();
             entity.Property(e => e.NombreRol).HasColumnName("nombre_rol").HasMaxLength(50).IsRequired();
         });
 
@@ -62,7 +62,7 @@ public class ReservasDbContext : DbContext
             entity.ToTable("carrera", "public");
             entity.HasKey(e => e.IdCarrera);
 
-            entity.Property(e => e.IdCarrera).HasColumnName("id_carrera");
+            entity.Property(e => e.IdCarrera).HasColumnName("id_carrera").ValueGeneratedOnAdd();
             entity.Property(e => e.Nombre).HasColumnName("nombre").HasMaxLength(100).IsRequired();
         });
 
@@ -71,7 +71,7 @@ public class ReservasDbContext : DbContext
             entity.ToTable("area_academica", "public");
             entity.HasKey(e => e.IdArea);
 
-            entity.Property(e => e.IdArea).HasColumnName("id_area");
+            entity.Property(e => e.IdArea).HasColumnName("id_area").ValueGeneratedOnAdd();
             entity.Property(e => e.Nombre).HasColumnName("nombre").HasMaxLength(100).IsRequired();
         });
 
@@ -91,7 +91,7 @@ public class ReservasDbContext : DbContext
             entity.ToTable("usuario", "public");
             entity.HasKey(e => e.IdUsuario);
 
-            entity.Property(e => e.IdUsuario).HasColumnName("id_usuario");
+            entity.Property(e => e.IdUsuario).HasColumnName("id_usuario").ValueGeneratedOnAdd();
             entity.Property(e => e.IdRol).HasColumnName("id_rol").IsRequired();
             entity.Property(e => e.Nombre).HasColumnName("nombre").HasMaxLength(100).IsRequired();
             entity.Property(e => e.CorreoInstitucional).HasColumnName("correo_institucional").HasMaxLength(120).IsRequired();
@@ -122,7 +122,7 @@ public class ReservasDbContext : DbContext
             entity.ToTable("token_correo", "public");
             entity.HasKey(e => e.IdToken);
 
-            entity.Property(e => e.IdToken).HasColumnName("id_token");
+            entity.Property(e => e.IdToken).HasColumnName("id_token").ValueGeneratedOnAdd();
             entity.Property(e => e.IdUsuario).HasColumnName("id_usuario").IsRequired();
             entity.Property(e => e.Tipo).HasColumnName("tipo").HasMaxLength(30).IsRequired();
             entity.Property(e => e.Codigo).HasColumnName("codigo").HasMaxLength(100).IsRequired();

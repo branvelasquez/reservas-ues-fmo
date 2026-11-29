@@ -19,15 +19,27 @@
     <app-login
       (requestAccess)="showAccessRequest()"
       (previewDashboard)="openDashboardPreview()"
-      (forgotPassword)="showRecoverPassword()">
+      (forgotPassword)="showRecoverPassword()"
+      (loginSuccess)="onLoginSuccess($event)">
     </app-login>
   }
 
   <!-- Solicitud de acceso -->
   @if (currentView() === 'request') {
     <app-access-request
-      (backToLogin)="showLogin()">
+      (backToLogin)="showLogin()"
+      (goToConfirm)="onRegisterDone($event)">
     </app-access-request>
+
+  }
+
+  <!-- Confirmar correo + crear contraseña -->
+  @if (currentView() === 'confirm') {
+    <app-confirm-account
+      [correoInicial]="correoPendiente()"
+      (backToLogin)="showLogin()"
+      (accountReady)="showLogin()">
+    </app-confirm-account>
   }
 
   <!-- Recuperación de contraseña -->
