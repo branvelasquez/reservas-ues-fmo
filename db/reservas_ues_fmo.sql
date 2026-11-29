@@ -286,19 +286,37 @@ CREATE TRIGGER trg_adjunto_max_tres
 -- fechas pasadas, domingos ni horas que ya pasaron hoy.
 CREATE FUNCTION fn_validar_fecha_solicitud() RETURNS trigger AS $$
 BEGIN
-    IF TG_OP = 'INSERT' OR NEW.fecha IS DISTINCT FROM OLD.fecha OR NEW.hora_inicio IS DISTINCT FROM OLD.hora_inicio THEN
+    IF TG_OP = 'INSERT'
+       OR NEW.fecha IS DISTINCT FROM OLD.fecha
+       OR NEW.hora_inicio IS DISTINCT FROM OLD.hora_inicio THEN
+
+        -- Validar que la fecha pertenezca a un ciclo institucional
+        IF NOT EXISTS (
+            SELECT 1
+            FROM ciclo c
+            WHERE NEW.fecha >= c.fecha_inicio
+              AND NEW.fecha <= c.fecha_fin
+        ) THEN
+            RAISE EXCEPTION
+                'La fecha de la reserva está fuera de la vigencia de los ciclos institucionales';
+        END IF;
+
+        -- No permitir reservas en fechas pasadas
         IF NEW.fecha < CURRENT_DATE THEN
             RAISE EXCEPTION 'No se permiten reservas en fechas pasadas';
         END IF;
 
+        -- No permitir reservas los domingos
         IF EXTRACT(ISODOW FROM NEW.fecha) = 7 THEN
             RAISE EXCEPTION 'No se permiten reservas los domingos';
         END IF;
 
+        -- No permitir horas que ya pasaron
         IF NEW.fecha = CURRENT_DATE AND NEW.hora_inicio <= LOCALTIME THEN
             RAISE EXCEPTION 'La hora de inicio ya ha pasado';
         END IF;
     END IF;
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
