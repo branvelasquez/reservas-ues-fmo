@@ -269,10 +269,16 @@ public class ReservasDbContext : DbContext
             entity.Property(e => e.IdEspacio).HasColumnName("id_espacio").IsRequired();
             entity.Property(e => e.IdCreador).HasColumnName("id_creador").IsRequired();
             entity.Property(e => e.Motivo).HasColumnName("motivo").HasMaxLength(200).IsRequired();
-            entity.Property(e => e.Inicio).HasColumnName("inicio").IsRequired();
-            entity.Property(e => e.Fin).HasColumnName("fin").IsRequired();
-            entity.Property(e => e.Activo).HasColumnName("activo").IsRequired();
+            entity.Property(e => e.Inicio)
+             .HasColumnName("inicio")
+              .HasColumnType("timestamp without time zone")
+              .IsRequired();
 
+            entity.Property(e => e.Fin)
+             .HasColumnName("fin")
+             .HasColumnType("timestamp without time zone")
+             .IsRequired();
+            entity.Property(e => e.Activo).HasColumnName("activo").IsRequired();
             entity.HasOne(e => e.Espacio)
                 .WithMany(es => es.Bloqueos)
                 .HasForeignKey(e => e.IdEspacio)
@@ -303,7 +309,10 @@ public class ReservasDbContext : DbContext
             entity.Property(e => e.Motivo).HasColumnName("motivo").IsRequired();
             entity.Property(e => e.Tipo).HasColumnName("tipo").HasMaxLength(20).IsRequired();
             entity.Property(e => e.IdEstado).HasColumnName("id_estado").IsRequired();
-            entity.Property(e => e.FechaRegistro).HasColumnName("fecha_registro").IsRequired();
+            entity.Property(e => e.FechaRegistro)
+              .HasColumnName("fecha_registro")
+              .HasColumnType("timestamp without time zone")
+              .IsRequired();
 
             entity.HasOne(e => e.Solicitante)
                 .WithMany(u => u.Solicitudes)
@@ -375,7 +384,10 @@ public class ReservasDbContext : DbContext
             entity.Property(e => e.IdEncargado).HasColumnName("id_encargado").IsRequired();
             entity.Property(e => e.Resultado).HasColumnName("resultado").HasMaxLength(20).IsRequired();
             entity.Property(e => e.Motivo).HasColumnName("motivo");
-            entity.Property(e => e.FechaHora).HasColumnName("fecha_hora").IsRequired();
+            entity.Property(e => e.FechaHora)
+               .HasColumnName("fecha_hora")
+              .HasColumnType("timestamp without time zone")
+               .IsRequired();
 
             entity.HasOne(e => e.Solicitud)
                 .WithMany(s => s.Decisiones)

@@ -87,8 +87,8 @@ public class BloqueosController : ControllerBase
         {
             IdEspacio = body.IdEspacio,
             IdCreador = UserId,
-            Inicio = ini,
-            Fin = fin,
+            Inicio = DateTime.SpecifyKind(ini, DateTimeKind.Unspecified),
+            Fin = DateTime.SpecifyKind(fin, DateTimeKind.Unspecified),
             Motivo = body.MotivoBloqueo.Trim(),
             Activo = true
         };
