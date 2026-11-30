@@ -40,10 +40,8 @@ Gracias por registrarte en el sistema de Reservas UES FMO.
 
 Tu código de verificación es: {codigo}
 
-También puedes confirmar haciendo clic en el siguiente enlace:
-{linkConfirmacion}
-
-El código expira en 24 horas.
+Ingrésalo en la pantalla «Confirmar cuenta» del sistema para activar tu cuenta
+y crear tu contraseña. El código expira en 24 horas.
 
 Si no solicitaste este registro, ignora este mensaje.
 ";

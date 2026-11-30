@@ -313,6 +313,8 @@ using (var scope = app.Services.CreateScope())
             Console.WriteLine("OK PostgreSQL conectado");
 
             await SeedMinimoAsync(db);
+
+            await AsegurarCarrerasYAreasAsync(db);
         }
         else
         {
@@ -406,6 +408,86 @@ static async Task SeedMinimoAsync(ReservasDbContext db)
 
         Console.WriteLine("Seed: áreas creadas");
     }
+}
+
+// Registrar las carreras y áreas académicas de la facultad si aún no existen.
+// Solo inserta lo que falta (no modifica ni elimina registros). Las nuevas
+// carreras y áreas reciben acceso provisional a todos los espacios, igual que
+// las existentes, para que sus usuarios puedan consultar y reservar.
+static async Task AsegurarCarrerasYAreasAsync(ReservasDbContext db)
+{
+    var nombresCarreras = new[]
+    {
+        "Ingeniería Industrial",
+        "Licenciatura en Física",
+        "Licenciatura en Biología",
+        "Licenciatura en Química"
+    };
+
+    var nombresAreas = new[]
+    {
+        "Departamento de Ciencias Naturales y Matemática",
+        "Departamento de Ingeniería y Arquitectura",
+        "Edificio de Biblioteca"
+    };
+
+    await using var tx = await db.Database.BeginTransactionAsync();
+
+    var nuevasCarreras = new List<ReservasApi.Models.CarreraModel>();
+    foreach (var nombre in nombresCarreras)
+    {
+        if (!await db.Carreras.AnyAsync(c => c.Nombre == nombre))
+        {
+            var carrera = new ReservasApi.Models.CarreraModel { Nombre = nombre };
+            db.Carreras.Add(carrera);
+            nuevasCarreras.Add(carrera);
+        }
+    }
+
+    var nuevasAreas = new List<ReservasApi.Models.AreaAcademicaModel>();
+    foreach (var nombre in nombresAreas)
+    {
+        if (!await db.AreasAcademicas.AnyAsync(a => a.Nombre == nombre))
+        {
+            var area = new ReservasApi.Models.AreaAcademicaModel { Nombre = nombre };
+            db.AreasAcademicas.Add(area);
+            nuevasAreas.Add(area);
+        }
+    }
+
+    if (nuevasCarreras.Count == 0 && nuevasAreas.Count == 0)
+    {
+        return;
+    }
+
+    await db.SaveChangesAsync();
+
+    var espacios = await db.Espacios.Select(e => e.IdEspacio).ToListAsync();
+    foreach (var idEspacio in espacios)
+    {
+        foreach (var carrera in nuevasCarreras)
+        {
+            db.AccesosEspacio.Add(new ReservasApi.Models.AccesoEspacioModel
+            {
+                IdEspacio = idEspacio,
+                IdCarrera = carrera.IdCarrera
+            });
+        }
+
+        foreach (var area in nuevasAreas)
+        {
+            db.AccesosEspacio.Add(new ReservasApi.Models.AccesoEspacioModel
+            {
+                IdEspacio = idEspacio,
+                IdArea = area.IdArea
+            });
+        }
+    }
+
+    await db.SaveChangesAsync();
+    await tx.CommitAsync();
+
+    Console.WriteLine($"Catálogo: {nuevasCarreras.Count} carreras y {nuevasAreas.Count} áreas agregadas con acceso a {espacios.Count} espacios.");
 }
 
 // Leer una contraseña sin mostrar sus caracteres.

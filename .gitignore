@@ -11,3 +11,6 @@ obj/
 
 # Clave JWT local generada por iniciar-backend.ps1
 .jwt-key.local
+
+# Credenciales de correo locales
+.smtp.local

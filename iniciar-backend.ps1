@@ -46,6 +46,23 @@ $clave = (docker exec reservas_db printenv POSTGRES_PASSWORD).Trim()
 $env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=reservas_ues;Username=reservas_admin;Password=$clave"
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 
+# Correo (SMTP) opcional: si existe .smtp.local (excluido de Git) se cargan
+# sus variables. Sin ese archivo, los codigos se muestran en esta consola.
+$archivoSmtp = Join-Path $PSScriptRoot '.smtp.local'
+if (Test-Path $archivoSmtp) {
+    foreach ($linea in [System.IO.File]::ReadAllLines($archivoSmtp)) {
+        $texto = $linea.Trim()
+        if ($texto -eq '' -or $texto.StartsWith('#') -or -not $texto.Contains('=')) { continue }
+        $pos = $texto.IndexOf('=')
+        $nombre = $texto.Substring(0, $pos).Trim()
+        $valor = $texto.Substring($pos + 1).Trim()
+        [System.Environment]::SetEnvironmentVariable($nombre, $valor, 'Process')
+    }
+    Write-Host "   Correo SMTP configurado ($env:Smtp__Host, $env:Smtp__User)." -ForegroundColor Green
+} else {
+    Write-Host "   Sin .smtp.local: los codigos de verificacion se mostraran en consola." -ForegroundColor Yellow
+}
+
 Write-Host "4/4 Compilando e iniciando la API en http://localhost:5092 ..." -ForegroundColor Cyan
 Write-Host "   (Ctrl + C para detener. Los codigos de verificacion aparecen en esta consola.)" -ForegroundColor DarkGray
 dotnet run --project .\backend\ReservasApi\ReservasApi.csproj --launch-profile http

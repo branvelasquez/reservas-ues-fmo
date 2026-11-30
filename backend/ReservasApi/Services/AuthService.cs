@@ -142,13 +142,17 @@ public class AuthService
             _log.LogWarning(ex, "Correo no enviado; código impreso en consola");
         }
 
-        // Siempre mostrar código en consola del API (desarrollo)
-        Console.WriteLine("========================================");
-        Console.WriteLine(" CÓDIGO DE VERIFICACIÓN");
-        Console.WriteLine($" Correo : {u.CorreoInstitucional}");
-        Console.WriteLine($" Código : {codigoCorto}");
-        Console.WriteLine($" Expira : {token.FechaExpira}");
-        Console.WriteLine("========================================");
+                // Sin SMTP configurado (desarrollo) el código se muestra en la consola del API.
+        // Con SMTP configurado solo se envía al correo institucional.
+        if (string.IsNullOrWhiteSpace(_cfg["Smtp:Host"]))
+        {
+            Console.WriteLine("========================================");
+            Console.WriteLine(" CÓDIGO DE VERIFICACIÓN");
+            Console.WriteLine($" Correo : {u.CorreoInstitucional}");
+            Console.WriteLine($" Código : {codigoCorto}");
+            Console.WriteLine($" Expira : {token.FechaExpira}");
+            Console.WriteLine("========================================");
+        }
 
         var dto = new AuthUserDto(u.IdUsuario, u.Nombre, u.CorreoInstitucional, u.IdRol, nombreRol);
         return (dto, codigoCorto);
@@ -265,11 +269,15 @@ public class AuthService
         var link = $"{baseUrl}/confirmar?correo={Uri.EscapeDataString(user.CorreoInstitucional)}&codigo={codigoCorto}";
         await _email.EnviarCorreoVerificacionAsync(user.CorreoInstitucional, user.Nombre, codigoCorto, link);
 
-        Console.WriteLine("========================================");
-        Console.WriteLine(" CÓDIGO REENVIADO");
-        Console.WriteLine($" Correo : {user.CorreoInstitucional}");
-        Console.WriteLine($" Código : {codigoCorto}");
-        Console.WriteLine("========================================");
+                if (string.IsNullOrWhiteSpace(_cfg["Smtp:Host"]))
+        {
+            Console.WriteLine("========================================");
+            Console.WriteLine(" CÓDIGO REENVIADO");
+            Console.WriteLine($" Correo : {user.CorreoInstitucional}");
+            Console.WriteLine($" Código : {codigoCorto}");
+            Console.WriteLine("========================================");
+        }
+
     }
 
     private static bool OkPassword(string correo, string plain, string hash)
