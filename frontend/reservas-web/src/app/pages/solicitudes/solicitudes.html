@@ -3,27 +3,81 @@
 
   <!-- ENCABEZADO -->
   <header class="module-header">
+
     <div>
       <span class="module-eyebrow">
         {{ esAdministrador ? 'GESTIÓN ACADÉMICA' : 'PORTAL ACADÉMICO' }}
       </span>
+
       <h1>{{ tituloModulo }}</h1>
+
       <p>{{ descripcionModulo }}</p>
     </div>
 
-    @if (!esVistaNueva) {
+    @if (!esVistaNueva && !esAdministrador) {
+
       <button
         type="button"
         class="new-request-button"
+        [disabled]="procesando()"
         (click)="abrirFormulario()">
+
         <span>＋</span>
         Nueva solicitud
+
       </button>
+
     }
+
   </header>
 
+  <!-- MENSAJES DEL SISTEMA -->
+
+  @if (mensajeExito()) {
+
+    <div class="form-notice" role="status">
+      <strong>Operación realizada correctamente</strong>
+      <p>{{ mensajeExito() }}</p>
+    </div>
+
+  }
+
+  @if (cargando()) {
+
+    <p role="status">
+      Consultando solicitudes...
+    </p>
+
+  }
+
+  @if (errorConsulta()) {
+
+    <div class="form-error" role="alert">
+      {{ errorConsulta() }}
+    </div>
+
+  }
+
+  @if (
+    mensajeError() &&
+    !mostrarFormulario() &&
+    !mostrarDetalle() &&
+    !mostrarRechazo() &&
+    !mostrarCancelacion() &&
+    !mostrarCambio() &&
+    !mostrarDecisionCambio()
+  ) {
+
+    <div class="form-error" role="alert">
+      {{ mensajeError() }}
+    </div>
+
+  }
+
   <!-- INDICADORES ADMINISTRATIVOS -->
+
   @if (esAdministrador) {
+
     <section class="request-summary">
 
       <article class="summary-card">
@@ -62,12 +116,34 @@
         </div>
       </article>
 
+      <article class="summary-card">
+        <div class="summary-icon red">×</div>
+        <div>
+          <span>Canceladas</span>
+          <strong>{{ canceladas() }}</strong>
+          <small>Reservas canceladas</small>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <div class="summary-icon orange">↻</div>
+        <div>
+          <span>Cambios pendientes</span>
+          <strong>{{ cambiosPendientes() }}</strong>
+          <small>Modificaciones por resolver</small>
+        </div>
+      </article>
+
     </section>
+
   }
 
-  <!-- FORMULARIO DE NUEVA SOLICITUD -->
-  @if (esVistaNueva) {
+  <!-- NUEVA SOLICITUD -->
+
+  @if (esVistaNueva && !esAdministrador) {
+
     <section class="requests-panel new-request-panel">
+
       <div class="requests-panel-header">
         <div>
           <h2>Registrar una reserva</h2>
@@ -79,90 +155,154 @@
       </div>
 
       <div class="form-notice">
+
+        <strong>Horario institucional</strong>
+
+        <p>Lunes a viernes.</p>
+        <p>Turno matutino: 7:00 AM a 12:00 PM.</p>
+        <p>Turno vespertino: 1:00 PM a 4:00 PM.</p>
+        <p>No se permiten reservas los sábados ni domingos.</p>
+
+      </div>
+
+      <div class="form-notice">
+
         <strong>Antes de continuar</strong>
+
         <p>
-          La solicitud será enviada para revisión. El registro
-          no garantiza la aprobación ni confirma la disponibilidad
-          del espacio.
+          La solicitud será enviada para revisión.
+          El registro no garantiza su aprobación.
         </p>
+
       </div>
 
       <div class="new-request-actions">
+
         <button
           type="button"
           class="new-request-button"
+          [disabled]="procesando()"
           (click)="abrirFormulario()">
+
           <span>＋</span>
           Completar solicitud
+
         </button>
+
       </div>
+
     </section>
+
   }
 
   <!-- LISTADO DE SOLICITUDES -->
+
   @if (!esVistaNueva) {
+
     <section class="requests-panel">
 
       <div class="requests-panel-header">
+
         <div>
+
           <h2>
-            {{ esAdministrador ? 'Listado de solicitudes' : 'Historial de mis solicitudes' }}
+            {{ esAdministrador
+              ? 'Listado de solicitudes'
+              : 'Historial de mis solicitudes' }}
           </h2>
+
           <p>
             @if (esAdministrador) {
+
               Consultá, revisá y gestioná las solicitudes registradas.
+
             } @else {
-              Consultá el estado y los detalles de tus solicitudes de reserva.
+
+              Consultá el estado y los detalles de tus reservas.
+
             }
           </p>
+
         </div>
+
+        <button
+          type="button"
+          class="action-button detail-button"
+          [disabled]="cargando() || procesando()"
+          (click)="actualizarSolicitudes()">
+
+          ↻ Actualizar
+
+        </button>
+
       </div>
 
       <!-- FILTROS -->
+
       <div class="requests-filters">
 
         <div class="search-field">
+
           <span>⌕</span>
+
           <input
             type="search"
+            aria-label="Buscar solicitudes"
             placeholder="Buscar por código, espacio, carrera o docente..."
             [value]="busqueda()"
             (input)="actualizarBusqueda($any($event.target).value)">
+
         </div>
 
         <select
+          aria-label="Filtrar por estado"
           [value]="estadoFiltro()"
           (change)="actualizarEstado($any($event.target).value)">
+
           @for (estado of estados; track estado) {
-            <option [value]="estado">{{ estado }}</option>
+
+            <option [value]="estado">
+              {{ estado }}
+            </option>
+
           }
+
         </select>
 
       </div>
 
-      <!-- TABLA -->
+      <!-- TABLA DE SOLICITUDES -->
+
       <div class="requests-table-wrapper">
+
         <table class="requests-table">
 
           <thead>
+
             <tr>
+
               <th>Solicitud</th>
               <th>Espacio</th>
               <th>Fecha</th>
               <th>Horario</th>
 
               @if (esAdministrador) {
+
                 <th>Solicitante</th>
+
               }
 
               <th>Estado</th>
               <th>Acciones</th>
+
             </tr>
+
           </thead>
 
           <tbody>
 
             @for (solicitud of solicitudesFiltradas(); track solicitud.id) {
+
               <tr>
 
                 <td>
@@ -174,545 +314,1703 @@
                 <td>{{ solicitud.fecha }}</td>
 
                 <td>
-                  {{ solicitud.horaInicio }} - {{ solicitud.horaFin }}
+                  {{ solicitud.horaInicio }}
+                  -
+                  {{ solicitud.horaFin }}
                 </td>
 
                 @if (esAdministrador) {
-                  <td>{{ solicitud.docente }}</td>
+
+                  <td>
+                    {{ solicitud.solicitante || 'No disponible' }}
+                  </td>
+
                 }
 
                 <td>
+
                   <span
                     class="request-status"
                     [ngClass]="obtenerClaseEstado(solicitud.estado)">
+
                     {{ solicitud.estado }}
+
                   </span>
+
+                  @if (solicitud.cambioPendiente) {
+
+                    <div>
+                      <small>Cambio de horario pendiente</small>
+                    </div>
+
+                  }
+
                 </td>
 
                 <td>
+
                   <div class="request-actions">
 
                     <button
                       type="button"
                       class="action-button detail-button"
                       title="Consultar detalles"
+                      [disabled]="procesando()"
                       (click)="abrirDetalle(solicitud)">
+
                       Ver
+
                     </button>
+
+                    <button
+                      type="button"
+                      class="action-button detail-button"
+                      [disabled]="procesando()"
+                      (click)="abrirHistorial(solicitud)">
+
+                      Historial
+
+                    </button>
+
+                    <!-- ACCIONES DEL ENCARGADO -->
 
                     @if (esAdministrador) {
 
                       @if (solicitud.estado === 'Pendiente de revisión') {
+
                         <button
                           type="button"
                           class="action-button review-button"
+                          [disabled]="procesando()"
                           (click)="iniciarRevision(solicitud)">
+
                           Revisar
+
                         </button>
+
                       }
 
                       @if (solicitud.estado === 'En revisión') {
+
                         <button
                           type="button"
                           class="action-button approve-button"
+                          [disabled]="procesando()"
                           (click)="aprobarSolicitud(solicitud)">
+
                           Aprobar
+
                         </button>
 
                         <button
                           type="button"
                           class="action-button reject-button"
+                          [disabled]="procesando()"
                           (click)="abrirRechazo(solicitud)">
+
                           Rechazar
+
                         </button>
+
+                      }
+
+                      @if (puedeResolverCambio(solicitud)) {
+
+                        <button
+                          type="button"
+                          class="action-button approve-button"
+                          [disabled]="procesando()"
+                          (click)="abrirDecisionCambio(solicitud, true)">
+
+                          Aprobar cambio
+
+                        </button>
+
+                        <button
+                          type="button"
+                          class="action-button reject-button"
+                          [disabled]="procesando()"
+                          (click)="abrirDecisionCambio(solicitud, false)">
+
+                          Rechazar cambio
+
+                        </button>
+
+                      }
+
+                    }
+
+                    <!-- ACCIONES DEL ESTUDIANTE Y DOCENTE -->
+
+                    @if (!esAdministrador) {
+
+                      @if (puedeSolicitarCambio(solicitud)) {
+
+                        <button
+                          type="button"
+                          class="action-button review-button"
+                          [disabled]="procesando()"
+                          (click)="abrirCambio(solicitud)">
+
+                          Cambiar horario
+
+                        </button>
+
+                      }
+
+                      @if (puedeCancelar(solicitud)) {
+
+                        <button
+                          type="button"
+                          class="action-button reject-button"
+                          [disabled]="procesando()"
+                          (click)="abrirCancelacion(solicitud)">
+
+                          Cancelar reserva
+
+                        </button>
+
                       }
 
                     }
 
                   </div>
+
                 </td>
 
               </tr>
+
             }
 
-            @if (solicitudesFiltradas().length === 0) {
+            @if (
+              !cargando() &&
+              !errorConsulta() &&
+              solicitudesFiltradas().length === 0
+            ) {
+
               <tr>
+
                 <td [attr.colspan]="esAdministrador ? 7 : 6">
+
                   <div class="empty-state">
+
                     <div class="empty-icon">▤</div>
 
                     @if (busqueda() || estadoFiltro() !== 'Todos') {
+
                       <h3>No se encontraron solicitudes</h3>
+
                       <p>
                         Probá cambiar el texto de búsqueda
                         o seleccionar otro estado.
                       </p>
+
                     } @else {
+
                       <h3>
                         {{ esAdministrador
                           ? 'No hay solicitudes registradas'
-                          : 'Todavía no tenés solicitudes'
-                        }}
+                          : 'Todavía no tenés solicitudes' }}
                       </h3>
 
                       <p>
                         {{ esAdministrador
-                          ? 'Cuando se registren solicitudes, aparecerán en este listado.'
-                          : 'Cuando enviés una solicitud de reserva, podrás consultar su estado aquí.'
-                        }}
+                          ? 'Las solicitudes registradas aparecerán en este listado.'
+                          : 'Cuando enviés una solicitud podrás consultar su estado aquí.' }}
                       </p>
 
                       @if (!esAdministrador) {
+
                         <button
                           type="button"
                           class="empty-action"
+                          [disabled]="procesando()"
                           (click)="abrirFormulario()">
+
                           Crear primera solicitud
+
                         </button>
+
                       }
+
                     }
+
                   </div>
+
                 </td>
+
               </tr>
+
             }
 
           </tbody>
+
         </table>
+
       </div>
 
     </section>
+
   }
 
-  <!-- MODAL: NUEVA SOLICITUD -->
-  @if (mostrarFormulario()) {
-    <div class="modal-overlay" (click)="cerrarFormulario()">
+  <!-- FORMULARIO DE REGISTRO -->
+
+  @if (mostrarFormulario() && !esAdministrador) {
+
+    <div
+      class="modal-overlay"
+      (click)="!procesando() && cerrarFormulario()">
 
       <section
         class="request-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Nueva solicitud de reserva"
         (click)="$event.stopPropagation()">
 
         <header class="modal-header">
+
           <div>
-            <span class="module-eyebrow">NUEVO REGISTRO</span>
+
+            <span class="module-eyebrow">
+              NUEVO REGISTRO
+            </span>
+
             <h2>Nueva solicitud de reserva</h2>
-            <p>Completá la información de la actividad académica.</p>
+
+            <p>
+              Completá la información de la actividad académica.
+            </p>
+
           </div>
 
           <button
             type="button"
             class="modal-close"
+            aria-label="Cerrar formulario"
+            [disabled]="procesando()"
             (click)="cerrarFormulario()">
+
             ×
+
           </button>
+
         </header>
 
-        <form class="request-form" (ngSubmit)="registrarSolicitud()">
+        <form
+          class="request-form"
+          (ngSubmit)="registrarSolicitud()">
 
           <div class="form-grid">
 
+            <!-- ESPACIOS REALES -->
+
             <div class="field-group full-width">
+
               <label for="space">Espacio solicitado *</label>
+
               <select
                 id="space"
                 name="espacio"
                 [(ngModel)]="formulario.espacio"
+                [disabled]="procesando()"
                 required>
-                <option value="">Seleccionar espacio</option>
+
+                <option value="">
+                  Seleccionar espacio
+                </option>
+
                 @for (espacio of espacios; track espacio) {
-                  <option [value]="espacio">{{ espacio }}</option>
+
+                  <option [value]="espacio">
+                    {{ espacio }}
+                  </option>
+
                 }
+
               </select>
+
+              @if (espacios.length === 0) {
+
+                <small>
+                  No hay espacios activos disponibles para seleccionar.
+                </small>
+
+              }
+
             </div>
 
-            <div class="field-group">
-              <label for="date">Fecha de reserva *</label>
+            <!-- FECHA -->
+
+            <div class="field-group full-width">
+
+              <label for="date">Fecha de la reserva *</label>
+
               <input
                 id="date"
                 name="fecha"
                 type="date"
                 [(ngModel)]="formulario.fecha"
+                [disabled]="procesando()"
                 required>
+
+              <small>Únicamente de lunes a viernes.</small>
+
             </div>
 
-            <div class="field-group">
-              <label for="activity">Tipo de actividad *</label>
-              <input
-                id="activity"
-                name="tipoActividad"
-                type="text"
-                placeholder="Ej. Práctica de laboratorio"
-                [(ngModel)]="formulario.tipoActividad"
-                required>
-            </div>
+            <!-- HORA INICIAL -->
 
             <div class="field-group">
+
               <label for="startTime">Hora de inicio *</label>
+
               <input
                 id="startTime"
                 name="horaInicio"
                 type="time"
+                min="07:00"
+                max="16:00"
                 [(ngModel)]="formulario.horaInicio"
+                [disabled]="procesando()"
                 required>
+
             </div>
 
+            <!-- HORA FINAL -->
+
             <div class="field-group">
+
               <label for="endTime">Hora de finalización *</label>
+
               <input
                 id="endTime"
                 name="horaFin"
                 type="time"
+                min="07:00"
+                max="16:00"
                 [(ngModel)]="formulario.horaFin"
+                [disabled]="procesando()"
                 required>
+
             </div>
 
+            <div class="form-notice full-width">
+
+              <strong>Horario permitido</strong>
+
+              <p>
+                Lunes a viernes de 7:00 AM a 12:00 PM
+                y de 1:00 PM a 4:00 PM.
+              </p>
+
+              <p>
+                No se permiten reservas durante la hora de almuerzo.
+              </p>
+
+            </div>
+
+            <!-- CARRERAS REALES -->
+
             <div class="field-group">
+
               <label for="career">Carrera *</label>
-              <input
+
+              <select
                 id="career"
                 name="carrera"
-                type="text"
-                placeholder="Nombre de la carrera"
                 [(ngModel)]="formulario.carrera"
+                [disabled]="procesando()"
                 required>
+
+                <option value="">Seleccionar carrera</option>
+
+                @for (carrera of carrerasApi(); track carrera.id_carrera) {
+
+                  <option [value]="carrera.nombre">
+                    {{ carrera.nombre }}
+                  </option>
+
+                }
+
+              </select>
+
             </div>
 
+            <!-- ASIGNATURA -->
+
             <div class="field-group">
+
               <label for="subject">Asignatura *</label>
+
               <input
                 id="subject"
                 name="asignatura"
                 type="text"
                 placeholder="Nombre de la asignatura"
                 [(ngModel)]="formulario.asignatura"
+                [disabled]="procesando()"
                 required>
+
             </div>
 
+            <!-- DOCENTE RESPONSABLE -->
+
             <div class="field-group">
+
               <label for="teacher">Docente responsable *</label>
+
               <input
                 id="teacher"
                 name="docente"
                 type="text"
-                placeholder="Nombre del docente"
+                placeholder="Nombre completo del docente"
                 [(ngModel)]="formulario.docente"
+                [disabled]="procesando()"
                 required>
+
             </div>
 
+            <!-- PARTICIPANTES -->
+
             <div class="field-group">
+
               <label for="students">Cantidad de participantes *</label>
+
               <input
                 id="students"
                 name="participantes"
                 type="number"
                 min="1"
-                placeholder="Cantidad"
+                step="1"
+                placeholder="Cantidad de participantes"
                 [(ngModel)]="formulario.participantes"
+                [disabled]="procesando()"
                 required>
+
             </div>
 
+            <!-- MOTIVO -->
+
             <div class="field-group full-width">
+
               <label for="reason">Motivo de la solicitud *</label>
+
               <textarea
                 id="reason"
                 name="motivo"
-                rows="3"
-                placeholder="Explicá para qué necesitás reservar el espacio..."
+                rows="4"
+                placeholder="Explicá la actividad académica que realizarás..."
                 [(ngModel)]="formulario.motivo"
+                [disabled]="procesando()"
                 required></textarea>
-            </div>
 
-            <div class="field-group full-width">
-              <label for="attachments">Documentos adjuntos</label>
-              <input
-                id="attachments"
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                multiple
-                (change)="actualizarArchivos($event)">
-
-              <small class="attachment-help">
-                Máximo 3 archivos. Formatos PDF, JPG o PNG.
-                Hasta 5 MB por archivo.
-              </small>
-
-              @for (archivo of archivosSeleccionados(); track archivo.name; let i = $index) {
-                <div class="selected-file">
-                  <span>{{ archivo.name }}</span>
-                  <button
-                    type="button"
-                    (click)="quitarArchivo(i)">
-                    Quitar
-                  </button>
-                </div>
-              }
             </div>
 
           </div>
 
           @if (mensajeError()) {
-            <div class="form-error">
+
+            <div class="form-error" role="alert">
               {{ mensajeError() }}
             </div>
+
           }
 
           <div class="form-notice">
+
             <strong>Importante</strong>
+
             <p>
               La solicitud quedará pendiente de revisión.
               El registro no garantiza la aprobación ni confirma
               la disponibilidad del espacio.
             </p>
+
           </div>
 
           <footer class="modal-actions">
+
             <button
               type="button"
               class="cancel-button"
+              [disabled]="procesando()"
               (click)="cerrarFormulario()">
+
               Cancelar
+
             </button>
 
-            <button type="submit" class="submit-request-button">
-              Registrar solicitud
+            <button
+              type="submit"
+              class="submit-request-button"
+              [disabled]="procesando() || espacios.length === 0 || carrerasApi().length === 0">
+
+              {{ procesando()
+                ? 'Registrando solicitud...'
+                : 'Registrar solicitud' }}
+
             </button>
+
           </footer>
 
-          <p class="form-development-note">
-            Registro temporal en el frontend, pendiente de conexión con el backend.
-          </p>
-
         </form>
+
       </section>
+
     </div>
+
   }
 
-  <!-- MODAL: DETALLE DE SOLICITUD -->
-  @if (mostrarDetalle() && solicitudSeleccionada(); as solicitud) {
-    <div class="modal-overlay" (click)="cerrarDetalle()">
+  <!-- DETALLE DE SOLICITUD -->
 
-      <section
-        class="request-modal detail-modal"
-        (click)="$event.stopPropagation()">
+  @if (mostrarDetalle()) {
 
-        <header class="modal-header">
-          <div>
-            <span class="module-eyebrow">
-              {{ esAdministrador ? 'CONSULTA ADMINISTRATIVA' : 'DETALLE DE MI SOLICITUD' }}
-            </span>
-            <h2>Detalle de solicitud</h2>
-            <p>Información completa del registro {{ solicitud.id }}.</p>
-          </div>
+    @if (solicitudSeleccionada(); as solicitud) {
 
-          <button
-            type="button"
-            class="modal-close"
-            (click)="cerrarDetalle()">
-            ×
-          </button>
-        </header>
+      <div
+        class="modal-overlay"
+        (click)="!procesando() && cerrarDetalle()">
 
-        <div class="detail-status">
-          <span>Estado actual</span>
-          <span
-            class="request-status"
-            [ngClass]="obtenerClaseEstado(solicitud.estado)">
-            {{ solicitud.estado }}
-          </span>
-        </div>
+        <section
+          class="request-modal detail-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Detalle de solicitud"
+          (click)="$event.stopPropagation()">
 
-        <div class="detail-grid">
+          <header class="modal-header">
 
-          <div class="detail-item">
-            <span>Código</span>
-            <strong>{{ solicitud.id }}</strong>
-          </div>
+            <div>
 
-          <div class="detail-item">
-            <span>Espacio solicitado</span>
-            <strong>{{ solicitud.espacio }}</strong>
-          </div>
+              <span class="module-eyebrow">
+                {{ esAdministrador
+                  ? 'CONSULTA ADMINISTRATIVA'
+                  : 'DETALLE DE MI SOLICITUD' }}
+              </span>
 
-          <div class="detail-item">
-            <span>Fecha</span>
-            <strong>{{ solicitud.fecha }}</strong>
-          </div>
+              <h2>Detalle de solicitud</h2>
 
-          <div class="detail-item">
-            <span>Horario</span>
-            <strong>{{ solicitud.horaInicio }} - {{ solicitud.horaFin }}</strong>
-          </div>
+              <p>Información del registro {{ solicitud.id }}.</p>
 
-          <div class="detail-item">
-            <span>Carrera</span>
-            <strong>{{ solicitud.carrera }}</strong>
-          </div>
-
-          <div class="detail-item">
-            <span>Asignatura</span>
-            <strong>{{ solicitud.asignatura }}</strong>
-          </div>
-
-          <div class="detail-item">
-            <span>Docente responsable</span>
-            <strong>{{ solicitud.docente }}</strong>
-          </div>
-
-          <div class="detail-item">
-            <span>Participantes</span>
-            <strong>{{ solicitud.participantes }}</strong>
-          </div>
-
-          <div class="detail-item full-width">
-            <span>Tipo de actividad</span>
-            <strong>{{ solicitud.tipoActividad }}</strong>
-          </div>
-
-          <div class="detail-item full-width">
-            <span>Motivo de la reserva</span>
-            <p>{{ solicitud.motivo }}</p>
-          </div>
-
-          <div class="detail-item full-width">
-            <span>Archivos adjuntos</span>
-
-            @if (solicitud.archivos.length > 0) {
-              @for (archivo of solicitud.archivos; track archivo) {
-                <p class="detail-file">▤ {{ archivo }}</p>
-              }
-            } @else {
-              <p>No se adjuntaron documentos.</p>
-            }
-          </div>
-
-          @if (solicitud.motivoRechazo) {
-            <div class="detail-item full-width rejection-reason">
-              <span>Motivo del rechazo</span>
-              <p>{{ solicitud.motivoRechazo }}</p>
             </div>
-          }
 
-        </div>
+            <button
+              type="button"
+              class="modal-close"
+              aria-label="Cerrar detalle"
+              [disabled]="procesando()"
+              (click)="cerrarDetalle()">
 
-        <footer class="modal-actions">
+              ×
 
-          @if (esAdministrador) {
+            </button>
 
-            @if (solicitud.estado === 'Pendiente de revisión') {
-              <button
-                type="button"
-                class="review-button action-button"
-                (click)="iniciarRevision(solicitud)">
-                Iniciar revisión
-              </button>
+          </header>
+
+          <div class="detail-status">
+
+            <span>Estado actual</span>
+
+            <span
+              class="request-status"
+              [ngClass]="obtenerClaseEstado(solicitud.estado)">
+
+              {{ solicitud.estado }}
+
+            </span>
+
+          </div>
+
+          <div class="detail-grid">
+
+            <div class="detail-item">
+              <span>Código</span>
+              <strong>{{ solicitud.id }}</strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Solicitante</span>
+              <strong>{{ solicitud.solicitante || 'No disponible' }}</strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Espacio solicitado</span>
+              <strong>{{ solicitud.espacio }}</strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Fecha</span>
+              <strong>{{ solicitud.fecha }}</strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Horario</span>
+              <strong>
+                {{ solicitud.horaInicio }} - {{ solicitud.horaFin }}
+              </strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Carrera</span>
+              <strong>{{ solicitud.carrera }}</strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Asignatura</span>
+              <strong>{{ solicitud.asignatura }}</strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Docente responsable</span>
+              <strong>{{ solicitud.docente }}</strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Participantes</span>
+              <strong>{{ solicitud.participantes }}</strong>
+            </div>
+
+            <div class="detail-item">
+              <span>Tipo de solicitud</span>
+              <strong>{{ solicitud.tipoActividad }}</strong>
+            </div>
+
+            <div class="detail-item full-width">
+              <span>Motivo de la reserva</span>
+              <p>{{ solicitud.motivo }}</p>
+            </div>
+
+            @if (solicitud.motivoRechazo) {
+
+              <div class="detail-item full-width rejection-reason">
+                <span>Motivo de la resolución</span>
+                <p>{{ solicitud.motivoRechazo }}</p>
+              </div>
+
             }
 
-            @if (solicitud.estado === 'En revisión') {
-              <button
-                type="button"
-                class="approve-button action-button"
-                (click)="aprobarSolicitud(solicitud)">
-                Aprobar solicitud
-              </button>
+          </div>
 
-              <button
-                type="button"
-                class="reject-button action-button"
-                (click)="abrirRechazo(solicitud)">
-                Rechazar solicitud
-              </button>
-            }
+          <!-- INFORMACIÓN DEL CAMBIO PENDIENTE -->
+
+          @if (solicitud.cambioPendiente; as cambio) {
+
+            <div class="form-notice">
+
+              <strong>Cambio de horario pendiente</strong>
+
+              <p>Nueva fecha: {{ cambio.nuevaFecha }}</p>
+
+              <p>
+                Nuevo horario:
+                {{ cambio.nuevaHoraInicio }}
+                -
+                {{ cambio.nuevaHoraFin }}
+              </p>
+
+              <p>Estado: {{ cambio.estado }}</p>
+
+              <p>
+                El horario original permanece vigente hasta
+                que el cambio sea aprobado.
+              </p>
+
+            </div>
 
           }
 
-          <button
-            type="button"
-            class="cancel-button"
-            (click)="cerrarDetalle()">
-            Cerrar
-          </button>
+          @if (mensajeError()) {
 
-        </footer>
+            <div class="form-error" role="alert">
+              {{ mensajeError() }}
+            </div>
 
-      </section>
-    </div>
+          }
+
+          <footer class="modal-actions">
+
+            <button
+              type="button"
+              class="action-button detail-button"
+              [disabled]="procesando()"
+              (click)="abrirHistorial(solicitud)">
+
+              Ver historial
+
+            </button>
+
+            @if (esAdministrador) {
+
+              @if (solicitud.estado === 'Pendiente de revisión') {
+
+                <button
+                  type="button"
+                  class="review-button action-button"
+                  [disabled]="procesando()"
+                  (click)="iniciarRevision(solicitud)">
+
+                  Iniciar revisión
+
+                </button>
+
+              }
+
+              @if (solicitud.estado === 'En revisión') {
+
+                <button
+                  type="button"
+                  class="approve-button action-button"
+                  [disabled]="procesando()"
+                  (click)="aprobarSolicitud(solicitud)">
+
+                  Aprobar solicitud
+
+                </button>
+
+                <button
+                  type="button"
+                  class="reject-button action-button"
+                  [disabled]="procesando()"
+                  (click)="abrirRechazo(solicitud)">
+
+                  Rechazar solicitud
+
+                </button>
+
+              }
+
+              @if (puedeResolverCambio(solicitud)) {
+
+                <button
+                  type="button"
+                  class="approve-button action-button"
+                  [disabled]="procesando()"
+                  (click)="abrirDecisionCambio(solicitud, true)">
+
+                  Aprobar cambio
+
+                </button>
+
+                <button
+                  type="button"
+                  class="reject-button action-button"
+                  [disabled]="procesando()"
+                  (click)="abrirDecisionCambio(solicitud, false)">
+
+                  Rechazar cambio
+
+                </button>
+
+              }
+
+            }
+
+            @if (!esAdministrador) {
+
+              @if (puedeSolicitarCambio(solicitud)) {
+
+                <button
+                  type="button"
+                  class="review-button action-button"
+                  [disabled]="procesando()"
+                  (click)="abrirCambio(solicitud)">
+
+                  Cambiar horario
+
+                </button>
+
+              }
+
+              @if (puedeCancelar(solicitud)) {
+
+                <button
+                  type="button"
+                  class="reject-button action-button"
+                  [disabled]="procesando()"
+                  (click)="abrirCancelacion(solicitud)">
+
+                  Cancelar reserva
+
+                </button>
+
+              }
+
+            }
+
+            <button
+              type="button"
+              class="cancel-button"
+              [disabled]="procesando()"
+              (click)="cerrarDetalle()">
+
+              Cerrar
+
+            </button>
+
+          </footer>
+
+        </section>
+
+      </div>
+
+    }
+
   }
 
-  <!-- MODAL: JUSTIFICAR RECHAZO -->
+  <!-- FORMULARIO DE RECHAZO -->
+
   @if (mostrarRechazo() && esAdministrador) {
-    <div class="modal-overlay" (click)="cerrarRechazo()">
+
+    <div
+      class="modal-overlay"
+      (click)="!procesando() && cerrarRechazo()">
 
       <section
         class="request-modal rejection-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Rechazar solicitud"
         (click)="$event.stopPropagation()">
 
         <header class="modal-header">
+
           <div>
-            <span class="module-eyebrow">RESOLUCIÓN ADMINISTRATIVA</span>
+
+            <span class="module-eyebrow">
+              RESOLUCIÓN ADMINISTRATIVA
+            </span>
+
             <h2>Rechazar solicitud</h2>
+
             <p>
-              Indicá la razón por la que no se puede aprobar esta solicitud.
+              Indicá la razón por la que no se puede
+              aprobar esta solicitud.
             </p>
+
           </div>
 
           <button
             type="button"
             class="modal-close"
+            aria-label="Cerrar rechazo"
+            [disabled]="procesando()"
             (click)="cerrarRechazo()">
+
             ×
+
           </button>
+
         </header>
 
         @if (solicitudSeleccionada(); as solicitud) {
+
           <div class="rejection-summary">
+
             <strong>{{ solicitud.id }}</strong>
             <span>{{ solicitud.espacio }}</span>
             <span>{{ solicitud.fecha }}</span>
+
           </div>
+
         }
 
         <div class="field-group">
+
           <label for="rejectionReason">Motivo del rechazo *</label>
+
           <textarea
             id="rejectionReason"
             rows="5"
             placeholder="Explicá por qué se rechaza la solicitud..."
             [ngModel]="motivoRechazo()"
             (ngModelChange)="motivoRechazo.set($event)"
-            [ngModelOptions]="{standalone: true}"></textarea>
+            [ngModelOptions]="{standalone: true}"
+            [disabled]="procesando()"
+            required></textarea>
+
         </div>
 
         @if (mensajeError()) {
-          <div class="form-error">
+
+          <div class="form-error" role="alert">
             {{ mensajeError() }}
           </div>
+
         }
 
         <div class="form-notice">
+
           <strong>Importante</strong>
+
           <p>
             El motivo es obligatorio y debe quedar registrado
             junto con la resolución de la solicitud.
           </p>
+
         </div>
 
         <footer class="modal-actions">
+
           <button
             type="button"
             class="cancel-button"
+            [disabled]="procesando()"
             (click)="cerrarRechazo()">
+
             Volver
+
           </button>
 
           <button
             type="button"
             class="reject-button action-button"
+            [disabled]="procesando() || !motivoRechazo().trim()"
             (click)="rechazarSolicitud()">
-            Confirmar rechazo
+
+            {{ procesando() ? 'Procesando...' : 'Confirmar rechazo' }}
+
           </button>
+
         </footer>
 
       </section>
+
     </div>
+
+  }
+
+  <!-- RF09: CANCELACIÓN DE RESERVA -->
+
+  @if (mostrarCancelacion() && !esAdministrador) {
+
+    @if (solicitudSeleccionada(); as solicitud) {
+
+      <div
+        class="modal-overlay"
+        (click)="!procesando() && cerrarCancelacion()">
+
+        <section
+          class="request-modal rejection-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cancelar reserva"
+          (click)="$event.stopPropagation()">
+
+          <header class="modal-header">
+
+            <div>
+
+              <span class="module-eyebrow">
+                GESTIÓN DE MI RESERVA
+              </span>
+
+              <h2>Cancelar reserva</h2>
+
+              <p>Indicá el motivo de la cancelación.</p>
+
+            </div>
+
+            <button
+              type="button"
+              class="modal-close"
+              aria-label="Cerrar cancelación"
+              [disabled]="procesando()"
+              (click)="cerrarCancelacion()">
+
+              ×
+
+            </button>
+
+          </header>
+
+          <div class="rejection-summary">
+
+            <strong>{{ solicitud.id }}</strong>
+            <span>{{ solicitud.espacio }}</span>
+            <span>{{ solicitud.fecha }}</span>
+            <span>
+              {{ solicitud.horaInicio }} - {{ solicitud.horaFin }}
+            </span>
+
+          </div>
+
+          <form
+            class="request-form"
+            (ngSubmit)="confirmarCancelacion()">
+
+            <div class="field-group">
+
+              <label for="cancelReason">Motivo de cancelación *</label>
+
+              <textarea
+                id="cancelReason"
+                name="motivoCancelacion"
+                rows="4"
+                placeholder="Explicá por qué necesitás cancelar la reserva..."
+                [ngModel]="motivoCancelacion()"
+                (ngModelChange)="motivoCancelacion.set($event)"
+                [disabled]="procesando()"
+                required></textarea>
+
+            </div>
+
+            <div class="form-notice">
+
+              <strong>Confirmación de cancelación</strong>
+
+              <p>
+                Al confirmar, la reserva dejará de estar aprobada
+                y su horario podrá quedar disponible para otras solicitudes.
+              </p>
+
+              <p>Esta operación quedará registrada en el historial.</p>
+
+            </div>
+
+            @if (mensajeError()) {
+
+              <div class="form-error" role="alert">
+                {{ mensajeError() }}
+              </div>
+
+            }
+
+            <footer class="modal-actions">
+
+              <button
+                type="button"
+                class="cancel-button"
+                [disabled]="procesando()"
+                (click)="cerrarCancelacion()">
+
+                Volver
+
+              </button>
+
+              <button
+                type="submit"
+                class="reject-button action-button"
+                [disabled]="procesando() || !motivoCancelacion().trim()">
+
+                {{ procesando()
+                  ? 'Cancelando...'
+                  : 'Confirmar cancelación' }}
+
+              </button>
+
+            </footer>
+
+          </form>
+
+        </section>
+
+      </div>
+
+    }
+
+  }
+
+  <!-- RF09: SOLICITUD DE CAMBIO DE HORARIO -->
+
+  @if (mostrarCambio() && !esAdministrador) {
+
+    @if (solicitudSeleccionada(); as solicitud) {
+
+      <div
+        class="modal-overlay"
+        (click)="!procesando() && cerrarCambio()">
+
+        <section
+          class="request-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Solicitar cambio de horario"
+          (click)="$event.stopPropagation()">
+
+          <header class="modal-header">
+
+            <div>
+
+              <span class="module-eyebrow">
+                MODIFICACIÓN DE RESERVA
+              </span>
+
+              <h2>Solicitar cambio de horario</h2>
+
+              <p>Seleccioná la nueva fecha y horario de tu reserva.</p>
+
+            </div>
+
+            <button
+              type="button"
+              class="modal-close"
+              aria-label="Cerrar cambio de horario"
+              [disabled]="procesando()"
+              (click)="cerrarCambio()">
+
+              ×
+
+            </button>
+
+          </header>
+
+          <div class="form-notice">
+
+            <strong>Reserva actual: {{ solicitud.id }}</strong>
+
+            <p>Espacio: {{ solicitud.espacio }}</p>
+            <p>Fecha actual: {{ solicitud.fecha }}</p>
+            <p>
+              Horario actual:
+              {{ solicitud.horaInicio }} - {{ solicitud.horaFin }}
+            </p>
+
+          </div>
+
+          <form
+            class="request-form"
+            (ngSubmit)="confirmarCambio()">
+
+            <div class="form-grid">
+
+              <div class="field-group full-width">
+
+                <label for="newDate">Nueva fecha *</label>
+
+                <input
+                  id="newDate"
+                  name="nuevaFecha"
+                  type="date"
+                  [(ngModel)]="formularioCambio.nuevaFecha"
+                  [disabled]="procesando()"
+                  required>
+
+              </div>
+
+              <div class="field-group">
+
+                <label for="newStartTime">Nueva hora de inicio *</label>
+
+                <input
+                  id="newStartTime"
+                  name="nuevaHoraInicio"
+                  type="time"
+                  min="07:00"
+                  max="16:00"
+                  [(ngModel)]="formularioCambio.nuevaHoraInicio"
+                  [disabled]="procesando()"
+                  required>
+
+              </div>
+
+              <div class="field-group">
+
+                <label for="newEndTime">Nueva hora de finalización *</label>
+
+                <input
+                  id="newEndTime"
+                  name="nuevaHoraFin"
+                  type="time"
+                  min="07:00"
+                  max="16:00"
+                  [(ngModel)]="formularioCambio.nuevaHoraFin"
+                  [disabled]="procesando()"
+                  required>
+
+              </div>
+
+            </div>
+
+            <div class="form-notice">
+
+              <strong>Horario institucional</strong>
+
+              <p>Lunes a viernes.</p>
+              <p>7:00 AM a 12:00 PM o 1:00 PM a 4:00 PM.</p>
+
+            </div>
+
+            <div class="form-notice">
+
+              <strong>Importante</strong>
+
+              <p>
+                El cambio deberá ser aprobado por el encargado.
+                Mientras tanto, la reserva conservará su horario original.
+              </p>
+
+            </div>
+
+            @if (mensajeError()) {
+
+              <div class="form-error" role="alert">
+                {{ mensajeError() }}
+              </div>
+
+            }
+
+            <footer class="modal-actions">
+
+              <button
+                type="button"
+                class="cancel-button"
+                [disabled]="procesando()"
+                (click)="cerrarCambio()">
+
+                Volver
+
+              </button>
+
+              <button
+                type="submit"
+                class="submit-request-button"
+                [disabled]="procesando()">
+
+                {{ procesando()
+                  ? 'Enviando cambio...'
+                  : 'Solicitar cambio' }}
+
+              </button>
+
+            </footer>
+
+          </form>
+
+        </section>
+
+      </div>
+
+    }
+
+  }
+
+  <!-- RF09: RESOLUCIÓN DEL CAMBIO -->
+
+  @if (mostrarDecisionCambio() && esAdministrador) {
+
+    @if (solicitudSeleccionada(); as solicitud) {
+
+      @if (solicitud.cambioPendiente; as cambio) {
+
+        <div
+          class="modal-overlay"
+          (click)="!procesando() && cerrarDecisionCambio()">
+
+          <section
+            class="request-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Resolver cambio de horario"
+            (click)="$event.stopPropagation()">
+
+            <header class="modal-header">
+
+              <div>
+
+                <span class="module-eyebrow">
+                  RESOLUCIÓN ADMINISTRATIVA
+                </span>
+
+                <h2>
+                  {{ aprobarCambio()
+                    ? 'Aprobar cambio de horario'
+                    : 'Rechazar cambio de horario' }}
+                </h2>
+
+                <p>Revisá la modificación solicitada.</p>
+
+              </div>
+
+              <button
+                type="button"
+                class="modal-close"
+                aria-label="Cerrar resolución"
+                [disabled]="procesando()"
+                (click)="cerrarDecisionCambio()">
+
+                ×
+
+              </button>
+
+            </header>
+
+            <div class="rejection-summary">
+
+              <strong>{{ solicitud.id }}</strong>
+              <span>{{ solicitud.espacio }}</span>
+              <span>{{ solicitud.solicitante || 'No disponible' }}</span>
+
+            </div>
+
+            <div class="detail-grid">
+
+              <div class="detail-item">
+                <span>Fecha original</span>
+                <strong>{{ solicitud.fecha }}</strong>
+              </div>
+
+              <div class="detail-item">
+                <span>Nueva fecha</span>
+                <strong>{{ cambio.nuevaFecha }}</strong>
+              </div>
+
+              <div class="detail-item">
+                <span>Horario original</span>
+                <strong>
+                  {{ solicitud.horaInicio }} - {{ solicitud.horaFin }}
+                </strong>
+              </div>
+
+              <div class="detail-item">
+                <span>Nuevo horario</span>
+                <strong>
+                  {{ cambio.nuevaHoraInicio }} - {{ cambio.nuevaHoraFin }}
+                </strong>
+              </div>
+
+            </div>
+
+            <form
+              class="request-form"
+              (ngSubmit)="confirmarDecisionCambio()">
+
+              <div class="field-group">
+
+                <label for="changeDecisionReason">
+
+                  {{ aprobarCambio()
+                    ? 'Observaciones de aprobación (opcional)'
+                    : 'Motivo del rechazo *' }}
+
+                </label>
+
+                <textarea
+                  id="changeDecisionReason"
+                  name="motivoDecisionCambio"
+                  rows="4"
+                  placeholder="Escribí el motivo de la resolución..."
+                  [ngModel]="motivoDecisionCambio()"
+                  (ngModelChange)="motivoDecisionCambio.set($event)"
+                  [disabled]="procesando()"
+                  [required]="!aprobarCambio()"></textarea>
+
+              </div>
+
+              <div class="form-notice">
+
+                <strong>Confirmación de resolución</strong>
+
+                @if (aprobarCambio()) {
+
+                  <p>
+                    El backend verificará las condiciones del nuevo horario.
+                    Si el cambio es aprobado, se actualizará la reserva.
+                  </p>
+
+                } @else {
+
+                  <p>
+                    La modificación será rechazada y la reserva
+                    conservará su fecha y horario originales.
+                  </p>
+
+                }
+
+              </div>
+
+              @if (mensajeError()) {
+
+                <div class="form-error" role="alert">
+                  {{ mensajeError() }}
+                </div>
+
+              }
+
+              <footer class="modal-actions">
+
+                <button
+                  type="button"
+                  class="cancel-button"
+                  [disabled]="procesando()"
+                  (click)="cerrarDecisionCambio()">
+
+                  Volver
+
+                </button>
+
+                <button
+                  type="submit"
+                  class="action-button"
+                  [ngClass]="aprobarCambio() ? 'approve-button' : 'reject-button'"
+                  [disabled]="procesando() || (!aprobarCambio() && !motivoDecisionCambio().trim())">
+
+                  {{ procesando()
+                    ? 'Procesando...'
+                    : aprobarCambio()
+                      ? 'Confirmar aprobación'
+                      : 'Confirmar rechazo' }}
+
+                </button>
+
+              </footer>
+
+            </form>
+
+          </section>
+
+        </div>
+
+      }
+
+    }
+
+  }
+
+  <!-- RF11 Y RF13: HISTORIAL DE LA SOLICITUD -->
+
+  @if (mostrarHistorial()) {
+
+    <div
+      class="modal-overlay"
+      (click)="cerrarHistorial()">
+
+      <section
+        class="request-modal detail-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Historial de solicitud"
+        (click)="$event.stopPropagation()">
+
+        <header class="modal-header">
+
+          <div>
+
+            <span class="module-eyebrow">
+              HISTORIAL Y SEGUIMIENTO
+            </span>
+
+            <h2>Historial de solicitud</h2>
+
+            <p>Consultá los movimientos registrados en el sistema.</p>
+
+          </div>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Cerrar historial"
+            (click)="cerrarHistorial()">
+
+            ×
+
+          </button>
+
+        </header>
+
+        @if (solicitudSeleccionada(); as solicitud) {
+
+          <div class="rejection-summary">
+
+            <strong>{{ solicitud.id }}</strong>
+            <span>{{ solicitud.espacio }}</span>
+            <span>{{ solicitud.estado }}</span>
+
+          </div>
+
+        }
+
+        @if (cargandoHistorial()) {
+
+          <p role="status">Consultando historial...</p>
+
+        }
+
+        @if (errorHistorial()) {
+
+          <div class="form-error" role="alert">
+            {{ errorHistorial() }}
+          </div>
+
+        }
+
+        @if (historial(); as datos) {
+
+          <!-- CAMBIOS DE ESTADO -->
+
+          <h3>Cambios de estado</h3>
+
+          <div class="requests-table-wrapper">
+
+            <table class="requests-table">
+
+              <thead>
+
+                <tr>
+                  <th>Fecha y hora</th>
+                  <th>Usuario</th>
+                  <th>Estado anterior</th>
+                  <th>Estado nuevo</th>
+                  <th>Motivo</th>
+                </tr>
+
+              </thead>
+
+              <tbody>
+
+                @for (movimiento of datos.historialEstados; track movimiento.idHistorial) {
+
+                  <tr>
+
+                    <td>{{ formatearFechaHora(movimiento.fechaHora) }}</td>
+
+                    <td>{{ movimiento.usuario || 'No disponible' }}</td>
+
+                    <td>{{ movimiento.nombreEstadoAnterior || 'Sin estado anterior' }}</td>
+
+                    <td>{{ movimiento.nombreEstadoNuevo }}</td>
+
+                    <td>{{ movimiento.motivo || 'Sin observaciones' }}</td>
+
+                  </tr>
+
+                } @empty {
+
+                  <tr>
+                    <td colspan="5">No hay movimientos registrados.</td>
+                  </tr>
+
+                }
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+          <!-- DECISIONES ADMINISTRATIVAS -->
+
+          <h3>Decisiones administrativas</h3>
+
+          <div class="requests-table-wrapper">
+
+            <table class="requests-table">
+
+              <thead>
+
+                <tr>
+                  <th>Fecha y hora</th>
+                  <th>Encargado</th>
+                  <th>Tipo</th>
+                  <th>Resultado</th>
+                  <th>Motivo</th>
+                </tr>
+
+              </thead>
+
+              <tbody>
+
+                @for (decision of datos.decisiones; track decision.idDecision) {
+
+                  <tr>
+
+                    <td>{{ formatearFechaHora(decision.fechaHora) }}</td>
+
+                    <td>{{ decision.encargado || 'No disponible' }}</td>
+
+                    <td>{{ decision.tipoDecision }}</td>
+
+                    <td>{{ decision.resultado }}</td>
+
+                    <td>{{ decision.motivo || 'Sin observaciones' }}</td>
+
+                  </tr>
+
+                } @empty {
+
+                  <tr>
+                    <td colspan="5">No hay decisiones registradas.</td>
+                  </tr>
+
+                }
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+          <!-- MODIFICACIONES DE HORARIO -->
+
+          <h3>Solicitudes de cambio de horario</h3>
+
+          <div class="requests-table-wrapper">
+
+            <table class="requests-table">
+
+              <thead>
+
+                <tr>
+                  <th>Fecha de solicitud</th>
+                  <th>Nueva fecha</th>
+                  <th>Nuevo horario</th>
+                  <th>Estado</th>
+                </tr>
+
+              </thead>
+
+              <tbody>
+
+                @for (cambio of datos.cambiosHorario; track cambio.idCambio) {
+
+                  <tr>
+
+                    <td>{{ formatearFechaHora(cambio.fechaSolicitud) }}</td>
+
+                    <td>{{ cambio.nuevaFecha }}</td>
+
+                    <td>
+                      {{ cambio.nuevaHoraInicio }}
+                      -
+                      {{ cambio.nuevaHoraFin }}
+                    </td>
+
+                    <td>{{ cambio.estado }}</td>
+
+                  </tr>
+
+                } @empty {
+
+                  <tr>
+                    <td colspan="4">No hay cambios de horario registrados.</td>
+                  </tr>
+
+                }
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+        }
+
+        <footer class="modal-actions">
+
+          <button
+            type="button"
+            class="cancel-button"
+            (click)="cerrarHistorial()">
+
+            Cerrar historial
+
+          </button>
+
+        </footer>
+
+      </section>
+
+    </div>
+
   }
 
 </section>

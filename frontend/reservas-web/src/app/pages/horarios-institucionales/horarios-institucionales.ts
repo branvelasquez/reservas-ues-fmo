@@ -1,67 +1,51 @@
 
-import { Component, computed, effect, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  signal,
+  inject,
+  OnInit
+} from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 
-type Dia =
-  | 'Lunes'
-  | 'Martes'
-  | 'Miércoles'
-  | 'Jueves'
-  | 'Viernes'
-  | 'Sábado';
+import { Observable, forkJoin } from 'rxjs';
 
-type CicloAcademico = 'I' | 'II' | 'III' | 'IV';
+import {
+  CatalogosApiService,
+  EspacioApi
+} from '../../core/services/catalogos-api.service';
 
-type EstadoSolicitud =
-  | 'Pendiente de revisión'
-  | 'Aprobada'
-  | 'Rechazada';
+import {
+  HorariosApiService,
+  HorarioApi,
+  CicloApi,
+  CrearHorario,
+  ActualizarHorario,
+  CrearCiclo
+} from '../../core/services/horarios-api.service';
 
-interface Espacio {
+import {
+  AuthService
+} from '../../core/services/auth.service';
+
+interface DiaInstitucional {
+
   id: number;
   nombre: string;
-  tipo: 'Laboratorio' | 'Aula de cómputo';
-  ubicacion: string;
-  encargado: string;
   codigo: string;
+
 }
 
-interface Horario {
-  id: number;
-  espacioId: number;
+interface FormularioHorario {
+
   asignatura: string;
-  grupo: string;
   docente: string;
-  dia: Dia;
+  dias: number[];
   horaInicio: string;
   horaFin: string;
-  ciclo: CicloAcademico;
-  anio: number;
-}
+  idCiclo: number;
 
-interface SolicitudCambio {
-  id: number;
-  horarioId: number;
-  espacioId: number;
-  docente: string;
-  diaActual: Dia;
-  horaInicioActual: string;
-  horaFinActual: string;
-  diaSolicitado: Dia;
-  horaInicioSolicitada: string;
-  horaFinSolicitada: string;
-  motivo: string;
-  estado: EstadoSolicitud;
-  fechaSolicitud: string;
-}
-
-interface Movimiento {
-  id: number;
-  espacioId: number;
-  descripcion: string;
-  detalle: string;
-  fecha: string;
-  responsable: string;
 }
 
 @Component({
@@ -71,780 +55,1108 @@ interface Movimiento {
   templateUrl: './horarios-institucionales.html',
   styleUrl: './horarios-institucionales.css'
 })
-export class HorariosInstitucionales {
+export class HorariosInstitucionales implements OnInit {
 
-  private readonly storageKey = 'ues_fmo_horarios_institucionales';
+  private readonly api = inject(HorariosApiService);
 
-  protected readonly espacios: Espacio[] = [
-    {
-      id: 1,
-      codigo: 'LAB-001',
-      nombre: 'Laboratorio de Física',
-      tipo: 'Laboratorio',
-      ubicacion: 'Departamento de Física',
-      encargado: 'Encargado del laboratorio'
-    },
-    {
-      id: 2,
-      codigo: 'LAB-002',
-      nombre: 'Laboratorio de Química',
-      tipo: 'Laboratorio',
-      ubicacion: 'Departamento de Medicina',
-      encargado: 'Encargado del laboratorio'
-    },
-    {
-      id: 3,
-      codigo: 'LAB-003',
-      nombre: 'Laboratorio de Industrial',
-      tipo: 'Laboratorio',
-      ubicacion: 'Departamento de Ingeniería y Arquitectura',
-      encargado: 'Encargado del laboratorio'
-    },
-    {
-      id: 4,
-      codigo: 'LAB-004',
-      nombre: 'Laboratorio de Biología',
-      tipo: 'Laboratorio',
-      ubicacion: 'Departamento de Física',
-      encargado: 'Encargado del laboratorio'
-    },
-    {
-      id: 5,
-      codigo: 'LAB-005',
-      nombre: 'Laboratorio de Realidad Virtual',
-      tipo: 'Laboratorio',
-      ubicacion: 'Biblioteca',
-      encargado: 'Ing. Astrid · Coordinadora de carrera'
-    },
-    {
-      id: 6,
-      codigo: 'AUL-001',
-      nombre: 'Aula de cómputo A',
-      tipo: 'Aula de cómputo',
-      ubicacion: 'Edificio de Biblioteca',
-      encargado: 'Ing. Astrid · Coordinadora de carrera'
-    },
-    {
-      id: 7,
-      codigo: 'AUL-002',
-      nombre: 'Aula de cómputo B',
-      tipo: 'Aula de cómputo',
-      ubicacion: 'Edificio de Biblioteca',
-      encargado: 'Ing. Astrid · Coordinadora de carrera'
-    },
-    {
-      id: 8,
-      codigo: 'AUL-003',
-      nombre: 'Aula de cómputo C',
-      tipo: 'Aula de cómputo',
-      ubicacion: 'Edificio de Biblioteca',
-      encargado: 'Ing. Astrid · Coordinadora de carrera'
-    }
-  ];
+  private readonly catalogos = inject(CatalogosApiService);
 
-  protected readonly ciclos: CicloAcademico[] = [
-    'I',
-    'II',
-    'III',
-    'IV'
-  ];
+  private readonly auth = inject(AuthService);
 
-  protected readonly aniosDisponibles: number[] = [
-    2026,
-    2027,
-    2028,
-    2029,
-    2030
-  ];
+  protected readonly espacios = signal<EspacioApi[]>([]);
 
-  protected readonly dias: Dia[] = [
-    'Lunes',
-    'Martes',
-    'Miércoles',
-    'Jueves',
-    'Viernes',
-    'Sábado'
-  ];
+  protected readonly ciclos = signal<CicloApi[]>([]);
 
-  protected readonly horarios = signal<Horario[]>([]);
-  protected readonly solicitudes = signal<SolicitudCambio[]>([]);
-  protected readonly historial = signal<Movimiento[]>([]);
+  protected readonly horarios = signal<HorarioApi[]>([]);
 
-  protected readonly espacioSeleccionado = signal<Espacio | null>(null);
+  protected readonly cargando = signal(false);
 
-  protected readonly vistaActiva = signal<
-    'horarios' | 'solicitudes' | 'historial'
-  >('horarios');
+  protected readonly procesando = signal(false);
 
-  protected readonly mostrarFormularioHorario = signal(false);
-  protected readonly mostrarFormularioSolicitud = signal(false);
+  protected readonly errorConsulta = signal('');
 
-  protected readonly horarioSeleccionado = signal<Horario | null>(null);
+  protected readonly mensajeValidacion = signal('');
 
-  protected readonly horariosDelEspacio = computed(() => {
-    const espacio = this.espacioSeleccionado();
+  protected readonly tipoMensaje =
+    signal<'error' | 'exito'>('error');
 
-    if (!espacio) {
-      return [];
-    }
+  protected readonly espacioSeleccionado =
+    signal<EspacioApi | null>(null);
 
-    return this.horarios()
-      .filter(horario => horario.espacioId === espacio.id)
-      .sort((a, b) => {
-        const ordenA = this.dias.indexOf(a.dia);
-        const ordenB = this.dias.indexOf(b.dia);
+  protected readonly horarioSeleccionado =
+    signal<HorarioApi | null>(null);
 
-        if (ordenA !== ordenB) {
-          return ordenA - ordenB;
-        }
+  protected readonly mostrarFormularioHorario =
+    signal(false);
 
-        return a.horaInicio.localeCompare(b.horaInicio);
-      });
-  });
+  protected readonly cicloFiltro = signal(0);
 
-  protected readonly solicitudesDelEspacio = computed(() => {
-    const espacio = this.espacioSeleccionado();
+  // RF21: registro de ciclos académicos.
+  protected readonly mostrarFormularioCiclo = signal(false);
 
-    if (!espacio) {
-      return [];
-    }
-
-    return this.solicitudes()
-      .filter(solicitud => solicitud.espacioId === espacio.id)
-      .sort((a, b) => b.id - a.id);
-  });
-
-  protected readonly historialDelEspacio = computed(() => {
-    const espacio = this.espacioSeleccionado();
-
-    if (!espacio) {
-      return [];
-    }
-
-    return this.historial()
-      .filter(movimiento => movimiento.espacioId === espacio.id)
-      .sort((a, b) => b.id - a.id);
-  });
-
-  protected readonly totalHorarios = computed(() => {
-    return this.horarios().length;
-  });
-
-  protected readonly totalSolicitudesPendientes = computed(() => {
-    return this.solicitudes().filter(
-      solicitud => solicitud.estado === 'Pendiente de revisión'
-    ).length;
-  });
-
-  protected readonly horariosPorEspacio = (espacioId: number): number => {
-    return this.horarios().filter(
-      horario => horario.espacioId === espacioId
-    ).length;
+  protected nuevoCiclo: CrearCiclo = {
+    nombre: '',
+    fechaInicio: '',
+    fechaFin: ''
   };
 
-  protected readonly pendientesPorEspacio = (espacioId: number): number => {
-    return this.solicitudes().filter(
-      solicitud =>
-        solicitud.espacioId === espacioId &&
-        solicitud.estado === 'Pendiente de revisión'
-    ).length;
-  };
+  private numeroConsulta = 0;
 
-  protected nuevoHorario = {
+  protected readonly dias: DiaInstitucional[] = [
+
+    { id: 1, nombre: 'Lunes', codigo: 'lunes' },
+
+    { id: 2, nombre: 'Martes', codigo: 'martes' },
+
+    { id: 3, nombre: 'Miércoles', codigo: 'miercoles' },
+
+    { id: 4, nombre: 'Jueves', codigo: 'jueves' },
+
+    { id: 5, nombre: 'Viernes', codigo: 'viernes' },
+
+    { id: 6, nombre: 'Sábado', codigo: 'sabado' }
+
+  ];
+
+  protected nuevoHorario: FormularioHorario = {
+
     asignatura: '',
-    grupo: '',
     docente: '',
-    dia: 'Lunes' as Dia,
+    dias: [],
     horaInicio: '',
     horaFin: '',
-    ciclo: 'II' as CicloAcademico,
-    anio: 2026
+    idCiclo: 0
+
   };
 
-  protected solicitudCambio = {
-    horarioId: 0,
-    docente: '',
-    diaSolicitado: 'Lunes' as Dia,
-    horaInicioSolicitada: '',
-    horaFinSolicitada: '',
-    motivo: ''
-  };
+  // Obtener el rol para controlar los botones visibles.
+  // El backend comprueba nuevamente los permisos.
+  protected get esEncargado(): boolean {
 
-  protected mensajeValidacion = signal('');
-  protected tipoMensaje = signal<'error' | 'exito'>('error');
+    const token = this.auth.getToken();
 
-  constructor() {
-    this.cargarDatos();
+    if (!token) {
 
-    effect(() => {
-      if (typeof localStorage === 'undefined') {
-        return;
-      }
+      return false;
 
-      const datos = {
-        horarios: this.horarios(),
-        solicitudes: this.solicitudes(),
-        historial: this.historial()
-      };
-
-      localStorage.setItem(this.storageKey, JSON.stringify(datos));
-    });
-  }
-
-  private cargarDatos(): void {
-    if (typeof localStorage === 'undefined') {
-      return;
     }
 
     try {
-      const guardado = localStorage.getItem(this.storageKey);
 
-      if (!guardado) {
-        return;
-      }
+      const parte = token.split('.')[1];
 
-      const datos = JSON.parse(guardado);
+      const base64 = parte
+        .replace(/-/g, '+')
+        .replace(/_/g, '/');
 
-      if (Array.isArray(datos.horarios)) {
-        this.horarios.set(
-          datos.horarios.map((horario: any) => ({
-            ...horario,
-            espacioId: Number(horario.espacioId),
-            ciclo: horario.ciclo
-              ? String(horario.ciclo).toUpperCase()
-              : this.obtenerCicloAnterior(horario.periodo),
-            anio: horario.anio != null
-              ? Number(horario.anio)
-              : this.obtenerAnioAnterior(horario.periodo)
-          }))
-        );
-      }
+      const datos = JSON.parse(atob(base64));
 
-      if (Array.isArray(datos.solicitudes)) {
-        this.solicitudes.set(datos.solicitudes);
-      }
+      const rol =
+        datos.role ??
+        datos['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
 
-      if (Array.isArray(datos.historial)) {
-        this.historial.set(datos.historial);
-      }
+      return Number(rol) === 3;
 
     } catch {
-      this.mostrarMensaje(
-        'No fue posible recuperar los horarios guardados.',
-        'error'
-      );
+
+      return false;
+
     }
+
   }
 
-  private obtenerCicloAnterior(periodo: string): CicloAcademico {
-    const coincidencia = periodo?.match(/IV|III|II|I/i);
+  // Total de espacios autorizados.
+  protected readonly totalEspacios = computed(() => {
 
-    return (coincidencia?.[0]?.toUpperCase() as CicloAcademico) ?? 'II';
-  }
+    return this.espacios().length;
 
-  private obtenerAnioAnterior(periodo: string): number {
-    const coincidencia = periodo?.match(/20\d{2}/);
+  });
 
-    return coincidencia ? Number(coincidencia[0]) : 2026;
-  }
+  // Total de horarios registrados.
+  protected readonly totalHorarios = computed(() => {
 
-  abrirEspacio(espacio: Espacio): void {
-    this.espacioSeleccionado.set(espacio);
-    this.vistaActiva.set('horarios');
-    this.cerrarFormularios();
-    this.limpiarMensaje();
-  }
+    return this.horarios().length;
 
-  volverAlCatalogo(): void {
-    this.espacioSeleccionado.set(null);
-    this.cerrarFormularios();
-    this.limpiarMensaje();
-  }
+  });
 
-  cambiarVista(vista: 'horarios' | 'solicitudes' | 'historial'): void {
-    this.vistaActiva.set(vista);
-    this.cerrarFormularios();
-    this.limpiarMensaje();
-  }
+  // Total de ciclos académicos.
+  protected readonly totalCiclos = computed(() => {
 
-  abrirFormularioHorario(): void {
-    this.nuevoHorario = {
-      asignatura: '',
-      grupo: '',
-      docente: '',
-      dia: 'Lunes',
-      horaInicio: '',
-      horaFin: '',
-      ciclo: 'II',
-      anio: 2026
-    };
+    return this.ciclos().length;
 
-    this.limpiarMensaje();
-    this.mostrarFormularioHorario.set(true);
-  }
+  });
 
-  cerrarFormularioHorario(): void {
-    this.mostrarFormularioHorario.set(false);
-    this.limpiarMensaje();
-  }
-
-  registrarHorario(event: Event): void {
-    event.preventDefault();
+  // Horarios correspondientes al espacio seleccionado.
+  protected readonly horariosDelEspacio = computed(() => {
 
     const espacio = this.espacioSeleccionado();
 
+    const ciclo = this.cicloFiltro();
+
     if (!espacio) {
-      return;
+
+      return [];
+
     }
+
+    return this.horarios()
+      .filter(horario => {
+
+        const mismoEspacio =
+          horario.id_espacio === espacio.id_espacio;
+
+        const mismoCiclo =
+          ciclo === 0 || horario.id_ciclo === ciclo;
+
+        return mismoEspacio && mismoCiclo;
+
+      })
+      .sort((a, b) => {
+
+        const ordenA = this.dias.findIndex(
+          dia => dia.codigo === a.dia_semana
+        );
+
+        const ordenB = this.dias.findIndex(
+          dia => dia.codigo === b.dia_semana
+        );
+
+        if (ordenA !== ordenB) {
+
+          return ordenA - ordenB;
+
+        }
+
+        return a.hora_inicio.localeCompare(
+          b.hora_inicio
+        );
+
+      });
+
+  });
+
+  // Ciclos que todavía no han finalizado.
+  protected readonly ciclosDisponibles = computed(() => {
+
+    const hoy = this.obtenerFechaActual();
+
+    return this.ciclos().filter(
+      ciclo => ciclo.fecha_fin >= hoy
+    );
+
+  });
+
+  ngOnInit(): void {
+
+    this.cargarDatos();
+
+  }
+
+  // Consultar simultáneamente los catálogos y horarios.
+  protected cargarDatos(): void {
+
+    const consulta = ++this.numeroConsulta;
+
+    this.cargando.set(true);
+
+    this.errorConsulta.set('');
+
+    forkJoin({
+
+      espacios: this.catalogos.obtenerEspacios(),
+
+      ciclos: this.api.obtenerCiclos(),
+
+      horarios: this.api.obtenerHorarios()
+
+    }).subscribe({
+
+      next: datos => {
+
+        if (consulta !== this.numeroConsulta) {
+
+          return;
+
+        }
+
+        this.espacios.set(datos.espacios);
+
+        this.ciclos.set(datos.ciclos);
+
+        this.horarios.set(datos.horarios);
+
+        const seleccionado = this.espacioSeleccionado();
+
+        if (seleccionado) {
+
+          const actualizado = datos.espacios.find(
+            espacio =>
+              espacio.id_espacio === seleccionado.id_espacio
+          );
+
+          this.espacioSeleccionado.set(
+            actualizado ?? null
+          );
+
+        }
+
+        this.cargando.set(false);
+
+      },
+
+      error: err => {
+
+        if (consulta !== this.numeroConsulta) {
+
+          return;
+
+        }
+
+        this.espacios.set([]);
+
+        this.ciclos.set([]);
+
+        this.horarios.set([]);
+
+        this.espacioSeleccionado.set(null);
+
+        this.cargando.set(false);
+
+        this.errorConsulta.set(
+
+          err.error?.error ||
+          'No fue posible consultar los horarios institucionales.'
+
+        );
+
+      }
+
+    });
+
+  }
+
+  protected actualizarDatos(): void {
+
+    if (this.procesando()) {
+
+      return;
+
+    }
+
+    this.limpiarMensaje();
+
+    this.cargarDatos();
+
+  }
+
+  // Contar horarios registrados por espacio.
+  protected horariosPorEspacio(
+    idEspacio: number
+  ): number {
+
+    return this.horarios().filter(
+
+      horario => horario.id_espacio === idEspacio
+
+    ).length;
+
+  }
+
+  protected abrirEspacio(
+    espacio: EspacioApi
+  ): void {
+
+    if (this.procesando()) {
+
+      return;
+
+    }
+
+    this.espacioSeleccionado.set(espacio);
+
+    this.cicloFiltro.set(0);
+
+    this.cerrarFormularioHorario();
+
+    this.limpiarMensaje();
+
+  }
+
+  protected volverAlCatalogo(): void {
+
+    if (this.procesando()) {
+
+      return;
+
+    }
+
+    this.espacioSeleccionado.set(null);
+
+    this.cicloFiltro.set(0);
+
+    this.cerrarFormularioHorario();
+
+    this.limpiarMensaje();
+
+  }
+
+  protected actualizarFiltroCiclo(
+    valor: string
+  ): void {
+
+    this.cicloFiltro.set(Number(valor) || 0);
+
+  }
+
+  // Verificar si el espacio admite modificaciones.
+  protected puedeRegistrar(): boolean {
+
+    const espacio = this.espacioSeleccionado();
+
+    return this.esEncargado &&
+      espacio !== null &&
+      espacio.activo &&
+      this.ciclosDisponibles().length > 0;
+
+  }
+
+  // No modificar horarios de ciclos finalizados.
+  protected puedeEditar(
+    horario: HorarioApi
+  ): boolean {
+
+    const espacio = this.espacioSeleccionado();
+
+    const ciclo = this.ciclos().find(
+
+      item => item.id_ciclo === horario.id_ciclo
+
+    );
+
+    return this.esEncargado &&
+      espacio !== null &&
+      espacio.activo &&
+      espacio.id_espacio === horario.id_espacio &&
+      ciclo !== undefined &&
+      ciclo.fecha_fin >= this.obtenerFechaActual();
+
+  }
+
+  // Abrir formulario para registrar horarios.
+  protected abrirFormularioHorario(): void {
+
+    if (!this.puedeRegistrar() || this.procesando()) {
+
+      return;
+
+    }
+
+    const ciclos = this.ciclosDisponibles();
+
+    const hoy = this.obtenerFechaActual();
+
+    const cicloSeleccionado = ciclos.find(
+
+      ciclo => ciclo.id_ciclo === this.cicloFiltro()
+
+    );
+
+    const cicloActual = ciclos.find(
+
+      ciclo =>
+        ciclo.fecha_inicio <= hoy &&
+        ciclo.fecha_fin >= hoy
+
+    );
+
+    this.horarioSeleccionado.set(null);
+
+    this.nuevoHorario = {
+
+      asignatura: '',
+
+      docente: '',
+
+      dias: [],
+
+      horaInicio: '',
+
+      horaFin: '',
+
+      idCiclo:
+        cicloSeleccionado?.id_ciclo ??
+        cicloActual?.id_ciclo ??
+        ciclos[0]?.id_ciclo ??
+        0
+
+    };
+
+    this.limpiarMensaje();
+
+    this.mostrarFormularioHorario.set(true);
+
+  }
+
+  // Abrir formulario para modificar un horario.
+  protected abrirEdicionHorario(
+    horario: HorarioApi
+  ): void {
+
+    if (!this.puedeEditar(horario) || this.procesando()) {
+
+      return;
+
+    }
+
+    const dia = this.dias.find(
+
+      item => item.codigo === horario.dia_semana
+
+    );
+
+    if (!dia) {
+
+      this.mostrarMensaje(
+        'El día del horario no es válido.',
+        'error'
+      );
+
+      return;
+
+    }
+
+    this.horarioSeleccionado.set(horario);
+
+    this.nuevoHorario = {
+
+      asignatura: horario.asignatura,
+
+      docente: horario.docente_titular,
+
+      dias: [dia.id],
+
+      horaInicio: horario.hora_inicio.substring(0, 5),
+
+      horaFin: horario.hora_fin.substring(0, 5),
+
+      idCiclo: horario.id_ciclo
+
+    };
+
+    this.limpiarMensaje();
+
+    this.mostrarFormularioHorario.set(true);
+
+  }
+
+  protected cerrarFormularioHorario(): void {
+
+    if (this.procesando()) {
+
+      return;
+
+    }
+
+    this.mostrarFormularioHorario.set(false);
+
+    this.horarioSeleccionado.set(null);
+
+    this.limpiarMensaje();
+
+  }
+
+  // Seleccionar uno o varios días.
+  protected seleccionarDia(
+    idDia: number,
+    seleccionado: boolean
+  ): void {
+
+    if (this.procesando()) {
+
+      return;
+
+    }
+
+    if (!this.dias.some(dia => dia.id === idDia)) {
+
+      return;
+
+    }
+
+    // Al editar solo se permite un día.
+    if (this.horarioSeleccionado()) {
+
+      if (seleccionado) {
+
+        this.nuevoHorario.dias = [idDia];
+
+      }
+
+      return;
+
+    }
+
+    if (seleccionado) {
+
+      if (!this.nuevoHorario.dias.includes(idDia)) {
+
+        this.nuevoHorario.dias = [
+
+          ...this.nuevoHorario.dias,
+
+          idDia
+
+        ];
+
+      }
+
+    } else {
+
+      this.nuevoHorario.dias =
+        this.nuevoHorario.dias.filter(
+
+          dia => dia !== idDia
+
+        );
+
+    }
+
+  }
+
+  protected diaSeleccionado(
+    idDia: number
+  ): boolean {
+
+    return this.nuevoHorario.dias.includes(idDia);
+
+  }
+
+  // Validar que el horario respete la jornada.
+  private validarHorarioInstitucional(
+    inicio: string,
+    fin: string
+  ): boolean {
+
+    const formato = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+    if (!formato.test(inicio) || !formato.test(fin)) {
+
+      return false;
+
+    }
+
+    if (fin <= inicio) {
+
+      return false;
+
+    }
+
+    const manana =
+
+      inicio >= '07:00' &&
+
+      fin <= '12:00';
+
+    const tarde =
+
+      inicio >= '13:00' &&
+
+      fin <= '16:00';
+
+    return manana || tarde;
+
+  }
+
+  // Registrar o modificar según el formulario abierto.
+  protected guardarHorario(): void {
+
+    if (this.procesando()) {
+
+      return;
+
+    }
+
+    this.limpiarMensaje();
+
+    const espacio = this.espacioSeleccionado();
+
+    const horario = this.horarioSeleccionado();
 
     const datos = this.nuevoHorario;
 
-    if (
-      !datos.asignatura.trim() ||
-      !datos.docente.trim() ||
-      !datos.horaInicio ||
-      !datos.horaFin
-    ) {
-      this.mostrarMensaje(
-        'Completá los campos obligatorios antes de continuar.',
-        'error'
-      );
-      return;
-    }
-
-    if (!this.validarRangoHorario(datos.horaInicio, datos.horaFin)) {
-      this.mostrarMensaje(
-        'La hora de inicio debe ser anterior a la hora de finalización.',
-        'error'
-      );
-      return;
-    }
-
-    const validacionInstitucional = this.validarHorarioInstitucional(
-      datos.horaInicio,
-      datos.horaFin
-    );
-
-    if (!validacionInstitucional.valido) {
-      this.mostrarMensaje(validacionInstitucional.mensaje, 'error');
-      return;
-    }
-
-    const conflicto = this.existeConflicto(
-      espacio.id,
-      datos.dia,
-      datos.horaInicio,
-      datos.horaFin,
-      datos.ciclo,
-      Number(datos.anio)
-    );
-
-    if (conflicto) {
-      this.mostrarMensaje(
-        `¡CHOQUE DE HORARIOS DETECTADO!
-
-El horario que intentás registrar coincide con otro horario existente.
-
-HORARIO QUE GENERA EL CONFLICTO:
-Asignatura: ${conflicto.asignatura}
-Grupo: ${conflicto.grupo || 'No especificado'}
-Docente: ${conflicto.docente}
-Día: ${conflicto.dia}
-Hora: ${conflicto.horaInicio} - ${conflicto.horaFin}
-Período: Ciclo ${conflicto.ciclo} - ${conflicto.anio}
-
-HORARIO QUE INTENTÁS REGISTRAR:
-Asignatura: ${datos.asignatura}
-Grupo: ${datos.grupo || 'No especificado'}
-Docente: ${datos.docente}
-Día: ${datos.dia}
-Hora: ${datos.horaInicio} - ${datos.horaFin}
-Período: Ciclo ${datos.ciclo} - ${datos.anio}
-
-No es posible registrar este horario.`,
-        'error'
-      );
+    if (!espacio || !this.esEncargado) {
 
       return;
+
     }
 
-    const nuevo: Horario = {
-      id: Date.now(),
-      espacioId: espacio.id,
-      asignatura: datos.asignatura.trim(),
-      grupo: datos.grupo.trim(),
-      docente: datos.docente.trim(),
-      dia: datos.dia,
-      horaInicio: datos.horaInicio,
-      horaFin: datos.horaFin,
-      ciclo: datos.ciclo,
-      anio: Number(datos.anio)
-    };
+    if (horario) {
 
-    this.horarios.update(lista => [...lista, nuevo]);
+      if (!this.puedeEditar(horario)) {
 
-    this.agregarMovimiento(
-      espacio.id,
-      'Horario institucional registrado',
-      `Se registró ${nuevo.asignatura}, grupo ${nuevo.grupo || 'no especificado'}, correspondiente al Ciclo ${nuevo.ciclo} - ${nuevo.anio}.`,
-      espacio.encargado
-    );
+        return;
 
-    this.mostrarMensaje('El horario se registró correctamente.', 'exito');
-    this.mostrarFormularioHorario.set(false);
-  }
-
-  abrirFormularioSolicitud(horario: Horario): void {
-    this.horarioSeleccionado.set(horario);
-
-    this.solicitudCambio = {
-      horarioId: horario.id,
-      docente: horario.docente,
-      diaSolicitado: horario.dia,
-      horaInicioSolicitada: horario.horaInicio,
-      horaFinSolicitada: horario.horaFin,
-      motivo: ''
-    };
-
-    this.limpiarMensaje();
-    this.mostrarFormularioSolicitud.set(true);
-  }
-
-  cerrarFormularioSolicitud(): void {
-    this.mostrarFormularioSolicitud.set(false);
-    this.horarioSeleccionado.set(null);
-    this.limpiarMensaje();
-  }
-
-  registrarSolicitud(event: Event): void {
-    event.preventDefault();
-
-    const espacio = this.espacioSeleccionado();
-    const horario = this.horarioSeleccionado();
-
-    if (!espacio || !horario) {
-      return;
-    }
-
-    const datos = this.solicitudCambio;
-
-    if (
-      !datos.docente.trim() ||
-      !datos.horaInicioSolicitada ||
-      !datos.horaFinSolicitada ||
-      !datos.motivo.trim()
-    ) {
-      this.mostrarMensaje(
-        'Completá todos los campos obligatorios.',
-        'error'
-      );
-      return;
-    }
-
-    if (!this.validarRangoHorario(
-      datos.horaInicioSolicitada,
-      datos.horaFinSolicitada
-    )) {
-      this.mostrarMensaje(
-        'La hora de inicio debe ser anterior a la hora de finalización.',
-        'error'
-      );
-      return;
-    }
-
-    const validacionInstitucional = this.validarHorarioInstitucional(
-      datos.horaInicioSolicitada,
-      datos.horaFinSolicitada
-    );
-
-    if (!validacionInstitucional.valido) {
-      this.mostrarMensaje(validacionInstitucional.mensaje, 'error');
-      return;
-    }
-
-    const nuevaSolicitud: SolicitudCambio = {
-      id: Date.now(),
-      horarioId: horario.id,
-      espacioId: espacio.id,
-      docente: datos.docente.trim(),
-      diaActual: horario.dia,
-      horaInicioActual: horario.horaInicio,
-      horaFinActual: horario.horaFin,
-      diaSolicitado: datos.diaSolicitado,
-      horaInicioSolicitada: datos.horaInicioSolicitada,
-      horaFinSolicitada: datos.horaFinSolicitada,
-      motivo: datos.motivo.trim(),
-      estado: 'Pendiente de revisión',
-      fechaSolicitud: new Date().toLocaleDateString('es-SV')
-    };
-
-    this.solicitudes.update(lista => [...lista, nuevaSolicitud]);
-
-    this.agregarMovimiento(
-      espacio.id,
-      'Solicitud de modificación recibida',
-      `El docente ${nuevaSolicitud.docente} solicitó modificar el horario de ${horario.asignatura}.`,
-      'Sistema'
-    );
-
-    this.mostrarFormularioSolicitud.set(false);
-    this.horarioSeleccionado.set(null);
-    this.vistaActiva.set('solicitudes');
-
-    this.mostrarMensaje(
-      'La solicitud quedó pendiente de revisión.',
-      'exito'
-    );
-  }
-
-  aprobarSolicitud(solicitud: SolicitudCambio): void {
-    const espacio = this.espacios.find(
-      item => item.id === solicitud.espacioId
-    );
-
-    const horario = this.horarios().find(
-      item => item.id === solicitud.horarioId
-    );
-
-    if (!espacio || !horario || solicitud.estado !== 'Pendiente de revisión') {
-      return;
-    }
-
-    const validacionInstitucional = this.validarHorarioInstitucional(
-      solicitud.horaInicioSolicitada,
-      solicitud.horaFinSolicitada
-    );
-
-    if (!validacionInstitucional.valido) {
-      this.mostrarMensaje(validacionInstitucional.mensaje, 'error');
-      return;
-    }
-
-    const conflicto = this.existeConflicto(
-      horario.espacioId,
-      solicitud.diaSolicitado,
-      solicitud.horaInicioSolicitada,
-      solicitud.horaFinSolicitada,
-      horario.ciclo,
-      horario.anio,
-      horario.id
-    );
-
-    if (conflicto) {
-      this.mostrarMensaje(
-        `¡CHOQUE DE HORARIOS DETECTADO!
-
-No se puede aprobar la modificación porque coincide con otro horario existente.
-
-HORARIO QUE GENERA EL CONFLICTO:
-Asignatura: ${conflicto.asignatura}
-Grupo: ${conflicto.grupo || 'No especificado'}
-Docente: ${conflicto.docente}
-Día: ${conflicto.dia}
-Hora: ${conflicto.horaInicio} - ${conflicto.horaFin}
-Período: Ciclo ${conflicto.ciclo} - ${conflicto.anio}
-
-HORARIO SOLICITADO:
-Día: ${solicitud.diaSolicitado}
-Hora: ${solicitud.horaInicioSolicitada} - ${solicitud.horaFinSolicitada}
-
-La modificación no puede aprobarse.`,
-        'error'
-      );
-
-      return;
-    }
-
-    this.horarios.update(lista =>
-      lista.map(item =>
-        item.id === horario.id
-          ? {
-              ...item,
-              dia: solicitud.diaSolicitado,
-              horaInicio: solicitud.horaInicioSolicitada,
-              horaFin: solicitud.horaFinSolicitada
-            }
-          : item
-      )
-    );
-
-    this.actualizarEstadoSolicitud(solicitud.id, 'Aprobada');
-
-    this.agregarMovimiento(
-      espacio.id,
-      'Modificación de horario aprobada',
-      `Se actualizó el horario de ${horario.asignatura} según la solicitud del docente ${solicitud.docente}.`,
-      espacio.encargado
-    );
-
-    this.mostrarMensaje(
-      'La modificación fue aprobada correctamente.',
-      'exito'
-    );
-  }
-
-  rechazarSolicitud(solicitud: SolicitudCambio): void {
-    const espacio = this.espacios.find(
-      item => item.id === solicitud.espacioId
-    );
-
-    if (!espacio || solicitud.estado !== 'Pendiente de revisión') {
-      return;
-    }
-
-    this.actualizarEstadoSolicitud(solicitud.id, 'Rechazada');
-
-    this.agregarMovimiento(
-      espacio.id,
-      'Modificación de horario rechazada',
-      `Se rechazó la solicitud de modificación del docente ${solicitud.docente}. Motivo presentado: ${solicitud.motivo}.`,
-      espacio.encargado
-    );
-
-    this.mostrarMensaje('La solicitud fue rechazada.', 'exito');
-  }
-
-  private existeConflicto(
-    espacioId: number,
-    dia: Dia,
-    horaInicio: string,
-    horaFin: string,
-    ciclo: CicloAcademico,
-    anio: number,
-    excluirHorarioId?: number
-  ): Horario | undefined {
-
-    const convertirAMinutos = (hora: string): number => {
-      const [horas, minutos] = hora.split(':').map(Number);
-      return horas * 60 + minutos;
-    };
-
-    const inicioNuevo = convertirAMinutos(horaInicio);
-    const finNuevo = convertirAMinutos(horaFin);
-
-    return this.horarios().find(horario => {
-      const mismoEspacio =
-        Number(horario.espacioId) === Number(espacioId);
-
-      const mismoDia = horario.dia === dia;
-
-      const mismoCiclo =
-        String(horario.ciclo).trim().toUpperCase() ===
-        String(ciclo).trim().toUpperCase();
-
-      const mismoAnio =
-        Number(horario.anio) === Number(anio);
-
-      const mismoHorario =
-        horario.id !== excluirHorarioId;
-
-      if (
-        !mismoEspacio ||
-        !mismoDia ||
-        !mismoCiclo ||
-        !mismoAnio ||
-        !mismoHorario
-      ) {
-        return false;
       }
 
-      const inicioExistente = convertirAMinutos(horario.horaInicio);
-      const finExistente = convertirAMinutos(horario.horaFin);
+    } else {
 
-      return (
-        inicioNuevo < finExistente &&
-        finNuevo > inicioExistente
-      );
-    });
-  }
+      if (!this.puedeRegistrar()) {
 
-  private validarRangoHorario(
-    horaInicio: string,
-    horaFin: string
-  ): boolean {
-    return horaInicio < horaFin;
-  }
+        return;
 
-  private validarHorarioInstitucional(
-    horaInicio: string,
-    horaFin: string
-  ): { valido: boolean; mensaje: string } {
+      }
 
-    const dentroDeManana =
-      horaInicio >= '07:00' &&
-      horaFin <= '12:00';
-
-    const dentroDeTarde =
-      horaInicio >= '13:00' &&
-      horaFin <= '16:00';
-
-    if (!dentroDeManana && !dentroDeTarde) {
-      return {
-        valido: false,
-        mensaje: 'El horario debe estar entre 07:00 y 12:00 o entre 13:00 y 16:00. No se permiten horarios durante el receso ni fuera de la jornada institucional.'
-      };
     }
 
-    return { valido: true, mensaje: '' };
-  }
+    const asignatura = datos.asignatura.trim();
 
-  private actualizarEstadoSolicitud(
-    solicitudId: number,
-    estado: EstadoSolicitud
-  ): void {
-    this.solicitudes.update(lista =>
-      lista.map(solicitud =>
-        solicitud.id === solicitudId
-          ? { ...solicitud, estado }
-          : solicitud
-      )
+    const docente = datos.docente.trim();
+
+    if (!asignatura || !docente) {
+
+      this.mostrarMensaje(
+
+        'La asignatura y el docente titular son obligatorios.',
+
+        'error'
+
+      );
+
+      return;
+
+    }
+
+    if (asignatura.length > 120) {
+
+      this.mostrarMensaje(
+
+        'La asignatura no puede superar los 120 caracteres.',
+
+        'error'
+
+      );
+
+      return;
+
+    }
+
+    if (docente.length > 100) {
+
+      this.mostrarMensaje(
+
+        'El docente no puede superar los 100 caracteres.',
+
+        'error'
+
+      );
+
+      return;
+
+    }
+
+    if (datos.dias.length === 0) {
+
+      this.mostrarMensaje(
+
+        'Selecciona al menos un día.',
+
+        'error'
+
+      );
+
+      return;
+
+    }
+
+    if (datos.dias.some(
+
+      id => !this.dias.some(dia => dia.id === id)
+
+    )) {
+
+      this.mostrarMensaje(
+
+        'Uno de los días seleccionados no es válido.',
+
+        'error'
+
+      );
+
+      return;
+
+    }
+
+    if (!this.validarHorarioInstitucional(
+
+      datos.horaInicio,
+
+      datos.horaFin
+
+    )) {
+
+      this.mostrarMensaje(
+
+        'El horario debe estar entre 07:00 y 12:00 o entre 13:00 y 16:00. La hora final debe ser mayor que la inicial.',
+
+        'error'
+
+      );
+
+      return;
+
+    }
+
+    const idCiclo = horario
+
+      ? horario.id_ciclo
+
+      : Number(datos.idCiclo);
+
+    const cicloValido = this.ciclosDisponibles().some(
+
+      ciclo => ciclo.id_ciclo === idCiclo
+
     );
+
+    if (!cicloValido) {
+
+      this.mostrarMensaje(
+
+        'Selecciona un ciclo académico válido que no haya finalizado.',
+
+        'error'
+
+      );
+
+      return;
+
+    }
+
+    let operacion: Observable<unknown>;
+
+    if (horario) {
+
+      if (datos.dias.length !== 1) {
+
+        this.mostrarMensaje(
+
+          'Solo puedes seleccionar un día al modificar un horario.',
+
+          'error'
+
+        );
+
+        return;
+
+      }
+
+      const solicitud: ActualizarHorario = {
+
+        asignatura: asignatura,
+
+        docenteTitular: docente,
+
+        horaInicio: datos.horaInicio,
+
+        horaFin: datos.horaFin,
+
+        dia: datos.dias[0]
+
+      };
+
+      operacion = this.api.actualizarHorario(
+
+        horario.id_horario,
+
+        solicitud
+
+      );
+
+    } else {
+
+      const solicitud: CrearHorario = {
+
+        idEspacio: espacio.id_espacio,
+
+        asignatura: asignatura,
+
+        docenteTitular: docente,
+
+        idCiclo: idCiclo,
+
+        horaInicio: datos.horaInicio,
+
+        horaFin: datos.horaFin,
+
+        dias: datos.dias
+
+      };
+
+      operacion = this.api.registrarHorario(
+
+        solicitud
+
+      );
+
+    }
+
+    this.procesando.set(true);
+
+    operacion.subscribe({
+
+      next: () => {
+
+        this.procesando.set(false);
+
+        this.mostrarFormularioHorario.set(false);
+
+        this.horarioSeleccionado.set(null);
+
+        this.mostrarMensaje(
+
+          horario
+
+            ? 'Horario actualizado correctamente.'
+
+            : 'Horarios registrados correctamente.',
+
+          'exito'
+
+        );
+
+        this.cargarDatos();
+
+      },
+
+      error: err => {
+
+        this.procesando.set(false);
+
+        this.mostrarMensaje(
+
+          err.error?.error ||
+
+          (err.status === 403
+
+            ? 'No tienes permisos para realizar esta operación.'
+
+            : 'No fue posible guardar el horario institucional.'),
+
+          'error'
+
+        );
+
+      }
+
+    });
+
   }
 
-  private agregarMovimiento(
-    espacioId: number,
-    descripcion: string,
-    detalle: string,
-    responsable: string
-  ): void {
+  // Mostrar el tipo de espacio.
+  protected obtenerTipoEspacio(
+    tipo: string
+  ): string {
 
-    const movimiento: Movimiento = {
-      id: Date.now() + Math.floor(Math.random() * 1000),
-      espacioId,
-      descripcion,
-      detalle,
-      fecha: new Date().toLocaleString('es-SV'),
-      responsable
+    if (tipo === 'laboratorio') {
+
+      return 'Laboratorio';
+
+    }
+
+    if (tipo === 'aula_computo') {
+
+      return 'Aula de cómputo';
+
+    }
+
+    return tipo;
+
+  }
+
+  // Mostrar el nombre del día.
+  protected obtenerDiaVisible(
+    codigo: string
+  ): string {
+
+    return this.dias.find(
+
+      dia => dia.codigo === codigo
+
+    )?.nombre ?? codigo;
+
+  }
+
+  // Mostrar el ciclo académico.
+  protected obtenerPeriodo(
+    horario: HorarioApi
+  ): string {
+
+    return horario.nombre_ciclo ??
+
+      this.ciclos().find(
+
+        ciclo => ciclo.id_ciclo === horario.id_ciclo
+
+      )?.nombre_ciclo ??
+
+      'Ciclo ' + horario.id_ciclo;
+
+  }
+
+  protected obtenerEstadoCiclo(
+    idCiclo: number
+  ): string {
+
+    const ciclo = this.ciclos().find(
+
+      item => item.id_ciclo === idCiclo
+
+    );
+
+    if (!ciclo) {
+
+      return 'No identificado';
+
+    }
+
+    const hoy = this.obtenerFechaActual();
+
+    if (ciclo.fecha_fin < hoy) {
+
+      return 'Finalizado';
+
+    }
+
+    if (ciclo.fecha_inicio > hoy) {
+
+      return 'Próximo';
+
+    }
+
+    return 'Vigente';
+
+  }
+
+  protected formatearHora(
+    hora: string
+  ): string {
+
+    return hora.substring(0, 5);
+
+  }
+
+  private obtenerFechaActual(): string {
+
+    const fecha = new Date();
+
+    const anio = fecha.getFullYear();
+
+    const mes = String(
+
+      fecha.getMonth() + 1
+
+    ).padStart(2, '0');
+
+    const dia = String(
+
+      fecha.getDate()
+
+    ).padStart(2, '0');
+
+    return `${anio}-${mes}-${dia}`;
+
+  }
+
+  // RF21: abrir o cerrar el formulario de ciclos académicos.
+  protected alternarFormularioCiclo(): void {
+
+    if (this.procesando()) {
+      return;
+    }
+
+    this.limpiarMensaje();
+
+    this.nuevoCiclo = {
+      nombre: '',
+      fechaInicio: '',
+      fechaFin: ''
     };
 
-    this.historial.update(lista => [...lista, movimiento]);
+    this.mostrarFormularioCiclo.update(valor => !valor);
+
   }
 
-  private cerrarFormularios(): void {
-    this.mostrarFormularioHorario.set(false);
-    this.mostrarFormularioSolicitud.set(false);
-    this.horarioSeleccionado.set(null);
-  }
+  // RF21: registrar un ciclo académico mediante la API.
+  protected guardarCiclo(): void {
 
-  obtenerNombreEspacio(espacioId: number): string {
-    return this.espacios.find(
-      espacio => espacio.id === espacioId
-    )?.nombre ?? 'Espacio no identificado';
-  }
+    if (this.procesando() || !this.esEncargado) {
+      return;
+    }
 
-  obtenerPeriodo(horario: Horario): string {
-    return `Ciclo ${horario.ciclo} - ${horario.anio}`;
+    const datos: CrearCiclo = {
+      nombre: this.nuevoCiclo.nombre.trim(),
+      fechaInicio: this.nuevoCiclo.fechaInicio,
+      fechaFin: this.nuevoCiclo.fechaFin
+    };
+
+    if (!datos.nombre || !datos.fechaInicio || !datos.fechaFin) {
+      this.mostrarMensaje('Completá el nombre y las fechas del ciclo.', 'error');
+      return;
+    }
+
+    if (datos.fechaFin <= datos.fechaInicio) {
+      this.mostrarMensaje(
+        'La fecha de finalización debe ser posterior a la fecha de inicio.',
+        'error'
+      );
+      return;
+    }
+
+    this.procesando.set(true);
+    this.limpiarMensaje();
+
+    this.api.registrarCiclo(datos).subscribe({
+
+      next: respuesta => {
+        this.procesando.set(false);
+        this.mostrarFormularioCiclo.set(false);
+        this.mostrarMensaje(
+          respuesta.mensaje || 'Ciclo académico registrado correctamente.',
+          'exito'
+        );
+        this.cargarDatos();
+      },
+
+      error: err => {
+        this.procesando.set(false);
+        this.mostrarMensaje(
+          err.error?.error ||
+          (err.status === 403
+            ? 'No tienes permisos para registrar ciclos.'
+            : 'No fue posible registrar el ciclo académico.'),
+          'error'
+        );
+      }
+
+    });
+
   }
 
   protected mostrarMensaje(
     mensaje: string,
     tipo: 'error' | 'exito'
   ): void {
+
     this.mensajeValidacion.set(mensaje);
+
     this.tipoMensaje.set(tipo);
+
   }
 
   protected limpiarMensaje(): void {
+
     this.mensajeValidacion.set('');
+
   }
+
 }

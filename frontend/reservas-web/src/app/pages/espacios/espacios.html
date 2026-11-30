@@ -5,7 +5,10 @@
     <div>
       <span class="module-eyebrow">ADMINISTRACIÓN</span>
       <h1>Espacios académicos</h1>
-      <p>Consulta y administra el inventario de laboratorios y aulas de cómputo de la Facultad.</p>
+      <p>
+        Consulta y administra los laboratorios y aulas de cómputo
+        que tienes asignados.
+      </p>
     </div>
 
     <div class="inventory-badge">
@@ -14,7 +17,34 @@
     </div>
   </div>
 
+  <!-- MENSAJES -->
+
+  @if (mensajeExito()) {
+
+    <div class="inventory-note" role="status">
+      <div class="note-icon">✓</div>
+      <div>
+        <strong>Operación exitosa</strong>
+        <p>{{ mensajeExito() }}</p>
+      </div>
+    </div>
+
+  }
+
+  @if (mensajeError() && !mostrarFormulario() && !mostrarCambioEstado()) {
+
+    <div class="inventory-note" role="alert">
+      <div class="note-icon">!</div>
+      <div>
+        <strong>No se pudo completar la operación</strong>
+        <p>{{ mensajeError() }}</p>
+      </div>
+    </div>
+
+  }
+
   <!-- RESUMEN -->
+
   <div class="espacios-summary">
 
     <article class="summary-card">
@@ -22,7 +52,7 @@
       <div>
         <span class="summary-label">Total de espacios</span>
         <strong>{{ espacios().length }}</strong>
-        <small>Espacios identificados</small>
+        <small>Espacios asignados</small>
       </div>
     </article>
 
@@ -40,13 +70,41 @@
       <div>
         <span class="summary-label">Aulas de cómputo</span>
         <strong>{{ totalAulas() }}</strong>
-        <small>Ubicadas en Biblioteca</small>
+        <small>Aulas registradas</small>
+      </div>
+    </article>
+
+    <article class="summary-card">
+      <div class="summary-icon blue-icon">✓</div>
+      <div>
+        <span class="summary-label">Espacios activos</span>
+        <strong>{{ totalActivos() }}</strong>
+        <small>Habilitados para solicitudes</small>
+      </div>
+    </article>
+
+    <article class="summary-card">
+      <div class="summary-icon gold-icon">!</div>
+      <div>
+        <span class="summary-label">Espacios desactivados</span>
+        <strong>{{ totalDesactivados() }}</strong>
+        <small>No habilitados para solicitudes</small>
+      </div>
+    </article>
+
+    <article class="summary-card">
+      <div class="summary-icon purple-icon">▣</div>
+      <div>
+        <span class="summary-label">Equipos registrados</span>
+        <strong>{{ totalEquipos() }}</strong>
+        <small>Inventario de equipos</small>
       </div>
     </article>
 
   </div>
 
   <!-- CATÁLOGO -->
+
   <div class="espacios-toolbar">
 
     <div class="toolbar-heading">
@@ -58,15 +116,19 @@
 
       <div class="search-field">
         <span>⌕</span>
+
         <input
           type="text"
           placeholder="Buscar espacio..."
+          aria-label="Buscar espacio"
           [value]="busqueda()"
           (input)="actualizarBusqueda($any($event.target).value)"
         />
+
       </div>
 
       <select
+        aria-label="Filtrar por tipo"
         [value]="filtroTipo()"
         (change)="actualizarFiltro($any($event.target).value)"
       >
@@ -75,163 +137,299 @@
         <option value="Aula de cómputo">Aulas de cómputo</option>
       </select>
 
-      <button type="button" class="clear-filter-btn" (click)="limpiarFiltros()">
+      <select
+        aria-label="Filtrar por estado"
+        [value]="filtroEstado()"
+        (change)="actualizarFiltroEstado($any($event.target).value)"
+      >
+        <option value="Todos">Todos los estados</option>
+        <option value="activo">Activos</option>
+        <option value="desactivado">Desactivados</option>
+      </select>
+
+      <button
+        type="button"
+        class="clear-filter-btn"
+        (click)="limpiarFiltros()"
+      >
         Limpiar
       </button>
 
+      <button
+        type="button"
+        class="clear-filter-btn"
+        [disabled]="cargando() || procesando()"
+        (click)="actualizarEspacios()"
+      >
+        {{ cargando() ? 'Consultando...' : 'Actualizar' }}
+      </button>
+
     </div>
+
   </div>
 
-  <!-- TARJETAS -->
-  <div class="espacios-grid">
+  <!-- CARGA DE ESPACIOS -->
 
-    @for (espacio of espaciosFiltrados(); track espacio.id) {
+  @if (cargando()) {
 
-      <article class="espacio-card">
+    <div class="empty-spaces">
+      <div class="empty-icon">⌕</div>
+      <h3>Consultando espacios</h3>
+      <p>Obteniendo información del servidor...</p>
+    </div>
 
-        <div class="espacio-card-top">
-          <div
-            class="espacio-icon"
-            [class.lab-icon]="espacio.tipo === 'Laboratorio'"
-            [class.classroom-icon]="espacio.tipo === 'Aula de cómputo'"
-          >
-            {{ espacio.tipo === 'Laboratorio' ? '⌂' : '▦' }}
-          </div>
+  } @else {
 
-          <span class="space-id">
-            ESP-{{ espacio.id.toString().padStart(3, '0') }}
-          </span>
-        </div>
+    <!-- TARJETAS -->
 
-        <div class="espacio-main-info">
-          <span class="espacio-type">{{ espacio.tipo }}</span>
-          <h3>{{ espacio.nombre }}</h3>
-        </div>
+    <div class="espacios-grid">
 
-        <div class="espacio-details">
+      @for (espacio of espaciosFiltrados(); track espacio.id_espacio) {
 
-          <div class="detail-row">
-            <span class="detail-icon">⌖</span>
-            <div>
-              <small>Ubicación</small>
-              <strong>{{ espacio.ubicacion }}</strong>
+        <article class="espacio-card">
+
+          <div class="espacio-card-top">
+
+            <div
+              class="espacio-icon"
+              [class.lab-icon]="espacio.nombre_tipo === 'laboratorio'"
+              [class.classroom-icon]="espacio.nombre_tipo === 'aula_computo'"
+            >
+              {{ espacio.nombre_tipo === 'laboratorio' ? '⌂' : '▦' }}
             </div>
+
+            <span class="space-id">
+              ESP-{{ espacio.id_espacio.toString().padStart(3, '0') }}
+            </span>
+
           </div>
 
-          <div class="detail-row">
-            <span class="detail-icon">♙</span>
-            <div>
-              <small>Responsable / gestión</small>
-              <strong>{{ espacio.encargado }}</strong>
+          <div class="espacio-main-info">
+
+            <span class="espacio-type">
+              {{ obtenerTipoVisible(espacio.nombre_tipo) }}
+            </span>
+
+            <h3>{{ espacio.nombre_espacio }}</h3>
+
+          </div>
+
+          <div class="espacio-details">
+
+            <div class="detail-row">
+              <span class="detail-icon">⌖</span>
+
+              <div>
+                <small>Ubicación</small>
+                <strong>{{ espacio.ubicacion_espacio }}</strong>
+              </div>
+
             </div>
-          </div>
 
-          <div class="detail-row">
-            <span class="detail-icon">♧</span>
-            <div>
-              <small>Capacidad máxima</small>
-              <strong>
-                {{ espacio.capacidad !== null
-                  ? espacio.capacidad + ' personas'
-                  : 'Pendiente de confirmar' }}
-              </strong>
+            <div class="detail-row">
+              <span class="detail-icon">♙</span>
+
+              <div>
+                <small>Responsable / encargado</small>
+                <strong>{{ espacio.encargado ?? 'Sin encargado' }}</strong>
+              </div>
+
             </div>
+
+            <div class="detail-row">
+              <span class="detail-icon">♧</span>
+
+              <div>
+                <small>Capacidad máxima</small>
+                <strong>
+                  {{ espacio.capacidad_espacio }} personas
+                </strong>
+              </div>
+
+            </div>
+
           </div>
 
-        </div>
+          <!-- ESTADO DEL ESPACIO -->
 
-        <div class="space-operational-status">
-          <small>Estado operativo</small>
-          <span
-            class="operational-badge"
-            [class.status-available]="espacio.estadoOperativo === 'Disponible'"
-            [class.status-maintenance]="espacio.estadoOperativo === 'En mantenimiento'"
-            [class.status-out]="espacio.estadoOperativo === 'Fuera de servicio'"
-            [class.status-pending]="espacio.estadoOperativo === 'Pendiente de confirmar'"
-          >
-            <span class="status-dot"></span>
-            {{ espacio.estadoOperativo }}
-          </span>
-        </div>
+          <div class="space-operational-status">
 
-        <div class="space-extra-info">
-          <div class="extra-info-heading">
-            <strong>Equipamiento</strong>
-            <span>{{ espacio.equipos.length }} registros</span>
+            <small>Estado operativo</small>
+
+            <span
+              class="operational-badge"
+              [class.status-available]="espacio.activo"
+              [class.status-out]="!espacio.activo"
+            >
+              <span class="status-dot"></span>
+              {{ obtenerEstadoVisible(espacio.activo) }}
+            </span>
+
           </div>
 
-          @if (espacio.equipos.length > 0) {
-            <div class="equipment-list">
-              @for (equipo of espacio.equipos; track equipo.id) {
+          <!-- RESUMEN DE EQUIPOS -->
+
+          <div class="space-extra-info">
+
+            <div class="extra-info-heading">
+
+              <strong>Equipamiento</strong>
+
+              <span>
+                {{ espacio.total_equipos ?? 0 }} registros
+              </span>
+
+            </div>
+
+            @if (espacio.total_equipos === undefined) {
+
+              <p class="pending-information">
+                Información de equipamiento no disponible.
+              </p>
+
+            } @else if (espacio.total_equipos > 0) {
+
+              <div class="equipment-list">
+
                 <div class="equipment-item">
                   <div>
-                    <strong>{{ equipo.nombre }}</strong>
-                    <small>Cantidad: {{ equipo.cantidad }}</small>
+                    <strong>Equipos disponibles</strong>
+                    <small>En condiciones de uso</small>
                   </div>
-                  <span>{{ equipo.estado }}</span>
-                </div>
-              }
-            </div>
-          } @else {
-            <p class="pending-information">Inventario de equipos pendiente de confirmar.</p>
-          }
-        </div>
 
-        <div class="space-extra-info">
-          <div class="extra-info-heading">
-            <strong>Incidencias</strong>
-            <span>{{ espacio.incidencias.length }} registradas</span>
+                  <span>
+                    {{ espacio.equipos_disponibles ?? 0 }}
+                  </span>
+                </div>
+
+                <div class="equipment-item">
+                  <div>
+                    <strong>Equipos no disponibles</strong>
+                    <small>Dañados o fuera de servicio</small>
+                  </div>
+
+                  <span>
+                    {{
+                      espacio.total_equipos -
+                      (espacio.equipos_disponibles ?? 0)
+                    }}
+                  </span>
+                </div>
+
+              </div>
+
+            } @else {
+
+              <p class="pending-information">
+                No hay equipos registrados.
+              </p>
+
+            }
+
           </div>
 
-          @if (espacio.incidencias.length > 0) {
-            <div class="incident-list">
-              @for (incidencia of espacio.incidencias; track incidencia.id) {
-                <div class="incident-item">
-                  <strong>{{ incidencia.descripcion }}</strong>
-                  <small>{{ incidencia.fecha }} · {{ incidencia.estado }}</small>
-                </div>
-              }
-            </div>
+          <!-- ACCIONES -->
+
+          <div class="espacio-card-footer">
+
+            <button
+              type="button"
+              class="clear-filter-btn"
+              [disabled]="procesando()"
+              (click)="abrirCambioEstado(espacio)"
+            >
+              {{ espacio.activo ? 'Desactivar' : 'Activar' }}
+            </button>
+
+            <button
+              type="button"
+              class="manage-space-btn"
+              [disabled]="procesando()"
+              (click)="abrirEdicion(espacio)"
+            >
+              Gestionar espacio
+              <span>→</span>
+            </button>
+
+          </div>
+
+          <div class="management-actions">
+
+            <button
+              type="button"
+              class="add-record-btn"
+              [disabled]="procesando()"
+              (click)="abrirGestionBloqueos(espacio)"
+            >
+              Gestionar bloqueos
+              <span>→</span>
+            </button>
+          </div>
+
+
+        </article>
+
+      } @empty {
+
+        <div class="empty-spaces">
+
+          <div class="empty-icon">⌕</div>
+
+          @if (mensajeError()) {
+
+            <h3>Error al consultar los espacios</h3>
+
+            <p>{{ mensajeError() }}</p>
+
+            <button
+              type="button"
+              (click)="actualizarEspacios()"
+            >
+              Volver a intentar
+            </button>
+
+          } @else if (espacios().length === 0) {
+
+            <h3>No tienes espacios asignados</h3>
+
+            <p>
+              No se encontraron espacios asociados a tu usuario.
+            </p>
+
           } @else {
-            <p class="pending-information">No hay incidencias registradas.</p>
+
+            <h3>No se encontraron espacios</h3>
+
+            <p>
+              No hay resultados que coincidan con la búsqueda
+              o los filtros seleccionados.
+            </p>
+
+            <button
+              type="button"
+              (click)="limpiarFiltros()"
+            >
+              Limpiar filtros
+            </button>
+
           }
+
         </div>
 
-        <div class="espacio-card-footer">
-          <span class="identified-status">
-            <span></span>
-            {{ espacio.estado }}
-          </span>
+      }
 
-          <button
-            type="button"
-            class="manage-space-btn"
-            (click)="abrirEdicion(espacio)"
-          >
-            Gestionar espacio
-            <span>→</span>
-          </button>
-        </div>
+    </div>
 
-      </article>
-
-    } @empty {
-
-      <div class="empty-spaces">
-        <div class="empty-icon">⌕</div>
-        <h3>No se encontraron espacios</h3>
-        <p>No hay resultados que coincidan con tu búsqueda o filtro.</p>
-        <button type="button" (click)="limpiarFiltros()">Limpiar filtros</button>
-      </div>
-
-    }
-
-  </div>
+  }
 
   <!-- VENTANA DE GESTIÓN -->
+
   @if (mostrarFormulario() && espacioSeleccionado(); as espacio) {
 
-    <div class="management-overlay" (click)="cerrarEdicion()">
+    <div
+      class="management-overlay"
+      (click)="cerrarEdicion()"
+    >
 
       <section
         class="management-modal"
@@ -242,321 +440,642 @@
       >
 
         <div class="management-header">
+
           <div>
-            <span class="module-eyebrow">GESTIÓN INSTITUCIONAL</span>
-            <h2 id="management-title">Administrar espacio</h2>
-            <p>{{ espacio.nombre }} · ESP-{{ espacio.id.toString().padStart(3, '0') }}</p>
+
+            <span class="module-eyebrow">
+              GESTIÓN INSTITUCIONAL
+            </span>
+
+            <h2 id="management-title">
+              Administrar espacio
+            </h2>
+
+            <p>
+              {{ espacio.nombre_espacio }} ·
+              ESP-{{ espacio.id_espacio.toString().padStart(3, '0') }}
+            </p>
+
           </div>
 
           <button
             type="button"
             class="modal-close-btn"
             aria-label="Cerrar"
+            [disabled]="procesando()"
             (click)="cerrarEdicion()"
-          >×</button>
+          >
+            ×
+          </button>
+
         </div>
 
-        <!-- DATOS GENERALES -->
-        <div class="management-section">
-          <div class="management-section-heading">
-            <span class="section-number">01</span>
+        <!-- MENSAJES DEL FORMULARIO -->
+
+        @if (mensajeError()) {
+
+          <div class="inventory-note" role="alert">
+            <div class="note-icon">!</div>
+
             <div>
-              <h3>Información general</h3>
-              <p>Actualiza los datos de identificación del espacio.</p>
+              <strong>Error</strong>
+              <p>{{ mensajeError() }}</p>
             </div>
+
+          </div>
+
+        }
+
+        @if (mensajeExito()) {
+
+          <div class="inventory-note" role="status">
+            <div class="note-icon">✓</div>
+
+            <div>
+              <strong>Operación exitosa</strong>
+              <p>{{ mensajeExito() }}</p>
+            </div>
+
+          </div>
+
+        }
+
+        <!-- DATOS GENERALES -->
+
+        <div class="management-section">
+
+          <div class="management-section-heading">
+
+            <span class="section-number">01</span>
+
+            <div>
+
+              <h3>Información general</h3>
+
+              <p>
+                Actualiza los datos de identificación del espacio.
+              </p>
+
+            </div>
+
           </div>
 
           <div class="management-form-grid">
 
             <label class="management-field full-field">
+
               <span>Nombre del espacio</span>
+
               <input
                 type="text"
+                maxlength="100"
                 [value]="formulario().nombre"
+                [disabled]="procesando()"
                 (input)="actualizarCampo('nombre', $any($event.target).value)"
                 placeholder="Nombre del espacio"
                 required
               />
+
             </label>
 
             <label class="management-field">
+
               <span>Ubicación</span>
+
               <input
                 type="text"
+                maxlength="150"
                 [value]="formulario().ubicacion"
+                [disabled]="procesando()"
                 (input)="actualizarCampo('ubicacion', $any($event.target).value)"
                 placeholder="Departamento o edificio"
                 required
               />
+
             </label>
 
             <label class="management-field">
+
               <span>Responsable / encargado</span>
+
               <input
                 type="text"
                 [value]="formulario().encargado"
-                (input)="actualizarCampo('encargado', $any($event.target).value)"
-                placeholder="Nombre del responsable"
+                readonly
               />
+
             </label>
 
             <label class="management-field">
+
               <span>Capacidad máxima</span>
+
               <input
                 type="number"
                 min="1"
+                max="2147483647"
                 step="1"
                 [value]="formulario().capacidad ?? ''"
-                (input)="actualizarCampo('capacidad', $any($event.target).value === '' ? null : Number($any($event.target).value))"
+                [disabled]="procesando()"
+                (input)="actualizarCampo(
+                  'capacidad',
+                  $any($event.target).value === ''
+                    ? null
+                    : Number($any($event.target).value)
+                )"
                 placeholder="Cantidad de personas"
+                required
               />
+
             </label>
 
             <label class="management-field">
+
+              <span>Tipo de espacio</span>
+
+              <input
+                type="text"
+                [value]="obtenerTipoVisible(espacio.nombre_tipo)"
+                readonly
+              />
+
+            </label>
+
+            <label class="management-field">
+
               <span>Estado operativo</span>
-              <select
-                [value]="formulario().estadoOperativo"
-                (change)="actualizarCampo('estadoOperativo', $any($event.target).value)"
-              >
-                <option value="Pendiente de confirmar">Pendiente de confirmar</option>
-                <option value="Disponible">Disponible</option>
-                <option value="En mantenimiento">En mantenimiento</option>
-                <option value="Fuera de servicio">Fuera de servicio</option>
-              </select>
+
+              <input
+                type="text"
+                [value]="obtenerEstadoVisible(espacio.activo)"
+                readonly
+              />
+
             </label>
 
           </div>
 
           <div class="management-actions">
-            <button type="button" class="save-space-btn" (click)="guardarEspacio()">
-              Guardar información general
+
+            <button
+              type="button"
+              class="save-space-btn"
+              [disabled]="procesando()"
+              (click)="guardarEspacio()"
+            >
+              {{
+                procesando()
+                  ? 'Procesando...'
+                  : 'Guardar información general'
+              }}
             </button>
+
           </div>
+
         </div>
 
         <!-- EQUIPAMIENTO -->
+
         <div class="management-section">
+
           <div class="management-section-heading">
+
             <span class="section-number">02</span>
+
             <div>
+
               <h3>Equipamiento</h3>
-              <p>Registra los recursos disponibles en este espacio.</p>
+
+              <p>
+                Registra y administra los equipos asociados al espacio.
+              </p>
+
             </div>
+
           </div>
 
-          @if (espacio.equipos.length > 0) {
+          @if (cargandoEquipos()) {
+
+            <p class="pending-information">
+              Consultando equipos registrados...
+            </p>
+
+          } @else if (errorEquipos()) {
+
+            <p class="pending-information" role="alert">
+              {{ errorEquipos() }}
+            </p>
+
+            <button
+              type="button"
+              class="add-record-btn"
+              [disabled]="procesando()"
+              (click)="cargarEquipos(espacio.id_espacio)"
+            >
+              Volver a consultar
+            </button>
+
+          } @else if (equipos().length > 0) {
+
             <div class="management-record-list">
-              @for (equipo of espacio.equipos; track equipo.id) {
+
+              @for (equipo of equipos(); track equipo.id_equipo) {
+
                 <div class="management-record">
+
                   <div>
+
                     <strong>{{ equipo.nombre }}</strong>
+
                     <small>
-                      {{ equipo.cantidad }} unidades · {{ equipo.estado }}
+                      EQ-{{ equipo.id_equipo.toString().padStart(3, '0') }}
                     </small>
-                    @if (equipo.observaciones) {
-                      <small>{{ equipo.observaciones }}</small>
-                    }
+
+                    <small>
+                      {{ obtenerEstadoEquipo(equipo.estado) }}
+                    </small>
+
                   </div>
 
                   <button
                     type="button"
-                    class="delete-record-btn"
-                    (click)="eliminarEquipo(equipo.id)"
+                    class="cancel-record-btn"
+                    [disabled]="procesando()"
+                    (click)="abrirEdicionEquipo(equipo)"
+                  >
+                    Editar
+                  </button>
+
+                  <button
+                    type="button"
+                    class="cancel-record-btn"
+                    [disabled]="procesando()"
+                    (click)="eliminarEquipo(equipo)"
                   >
                     Eliminar
                   </button>
+
                 </div>
+
               }
+
             </div>
+
           } @else {
-            <p class="pending-information">Todavía no hay equipos registrados.</p>
+
+            <p class="pending-information">
+              Todavía no hay equipos registrados.
+            </p>
+
           }
+
+          <!-- FORMULARIO DE EQUIPOS -->
 
           @if (!nuevoEquipo()) {
-            <button type="button" class="add-record-btn" (click)="abrirNuevoEquipo()">
-              + Agregar equipo
-            </button>
-          } @else {
 
-            <div class="inline-management-form">
-
-              <label class="management-field full-field">
-                <span>Nombre del equipo</span>
-                <input
-                  type="text"
-                  [value]="equipoFormulario().nombre"
-                  (input)="actualizarEquipoCampo('nombre', $any($event.target).value)"
-                  placeholder="Ej. Computadora, proyector..."
-                />
-              </label>
-
-              <label class="management-field">
-                <span>Cantidad</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  [value]="equipoFormulario().cantidad"
-                  (input)="actualizarEquipoCampo('cantidad', Number($any($event.target).value))"
-                />
-              </label>
-
-              <label class="management-field">
-                <span>Estado</span>
-                <select
-                  [value]="equipoFormulario().estado"
-                  (change)="actualizarEquipoCampo('estado', $any($event.target).value)"
-                >
-                  <option value="Disponible">Disponible</option>
-                  <option value="Dañado">Dañado</option>
-                  <option value="Fuera de servicio">Fuera de servicio</option>
-                </select>
-              </label>
-
-              <label class="management-field full-field">
-                <span>Observaciones</span>
-                <input
-                  type="text"
-                  [value]="equipoFormulario().observaciones"
-                  (input)="actualizarEquipoCampo('observaciones', $any($event.target).value)"
-                  placeholder="Observaciones opcionales"
-                />
-              </label>
-
-              <div class="management-actions">
-                <button type="button" class="save-space-btn" (click)="guardarEquipo()">
-                  Guardar equipo
-                </button>
-                <button type="button" class="cancel-record-btn" (click)="nuevoEquipo.set(false)">
-                  Cancelar
-                </button>
-              </div>
-
-            </div>
-          }
-        </div>
-
-        <!-- INCIDENCIAS -->
-        <div class="management-section">
-          <div class="management-section-heading">
-            <span class="section-number">03</span>
-            <div>
-              <h3>Incidencias y mantenimiento</h3>
-              <p>Registra problemas y actualiza su seguimiento.</p>
-            </div>
-          </div>
-
-          @if (espacio.incidencias.length > 0) {
-            <div class="management-record-list">
-              @for (incidencia of espacio.incidencias; track incidencia.id) {
-                <div class="management-record">
-                  <div>
-                    <strong>{{ incidencia.descripcion }}</strong>
-                    <small>{{ incidencia.fecha }}</small>
-                  </div>
-
-                  <select
-                    [value]="incidencia.estado"
-                    (change)="actualizarEstadoIncidencia(incidencia.id, $any($event.target).value)"
-                  >
-                    <option value="Pendiente">Pendiente</option>
-                    <option value="En atención">En atención</option>
-                    <option value="Resuelta">Resuelta</option>
-                  </select>
-                </div>
-              }
-            </div>
-          } @else {
-            <p class="pending-information">No hay incidencias registradas.</p>
-          }
-
-          @if (!nuevaIncidencia()) {
             <button
               type="button"
               class="add-record-btn"
-              (click)="abrirNuevaIncidencia()"
+              [disabled]="procesando() || cargandoEquipos()"
+              (click)="abrirNuevoEquipo()"
             >
-              + Registrar incidencia
+              + Agregar equipo
             </button>
+
           } @else {
 
             <div class="inline-management-form">
 
               <label class="management-field full-field">
-                <span>Descripción de la incidencia</span>
+
+                <span>
+                  {{
+                    equipoEditando() !== null
+                      ? 'Editar nombre del equipo'
+                      : 'Nombre del equipo'
+                  }}
+                </span>
+
                 <input
                   type="text"
-                  [value]="incidenciaFormulario().descripcion"
-                  (input)="actualizarIncidenciaCampo('descripcion', $any($event.target).value)"
-                  placeholder="Describe el problema"
+                  maxlength="100"
+                  [value]="equipoFormulario().nombre"
+                  [disabled]="procesando()"
+                  (input)="actualizarEquipoCampo(
+                    'nombre',
+                    $any($event.target).value
+                  )"
+                  placeholder="Ej. Computadora 01, proyector 01..."
+                  required
                 />
+
               </label>
 
               <label class="management-field">
-                <span>Fecha</span>
-                <input
-                  type="date"
-                  [value]="incidenciaFormulario().fecha"
-                  (input)="actualizarIncidenciaCampo('fecha', $any($event.target).value)"
-                />
-              </label>
 
-              <label class="management-field">
                 <span>Estado</span>
+
                 <select
-                  [value]="incidenciaFormulario().estado"
-                  (change)="actualizarIncidenciaCampo('estado', $any($event.target).value)"
+                  [value]="equipoFormulario().estado"
+                  [disabled]="procesando()"
+                  (change)="actualizarEquipoCampo(
+                    'estado',
+                    $any($event.target).value
+                  )"
                 >
-                  <option value="Pendiente">Pendiente</option>
-                  <option value="En atención">En atención</option>
-                  <option value="Resuelta">Resuelta</option>
+
+                  <option value="disponible">
+                    Disponible
+                  </option>
+
+                  <option value="danado">
+                    Dañado
+                  </option>
+
+                  <option value="fuera_de_servicio">
+                    Fuera de servicio
+                  </option>
+
                 </select>
+
               </label>
 
               <div class="management-actions">
+
                 <button
                   type="button"
                   class="save-space-btn"
-                  (click)="guardarIncidencia()"
+                  [disabled]="procesando()"
+                  (click)="guardarEquipo()"
                 >
-                  Guardar incidencia
+                  {{
+                    procesando()
+                      ? 'Guardando...'
+                      : equipoEditando() !== null
+                        ? 'Guardar modificaciones'
+                        : 'Registrar equipo'
+                  }}
                 </button>
+
                 <button
                   type="button"
                   class="cancel-record-btn"
-                  (click)="nuevaIncidencia.set(false)"
+                  [disabled]="procesando()"
+                  (click)="cerrarFormularioEquipo()"
                 >
                   Cancelar
                 </button>
+
               </div>
 
             </div>
+
           }
+
         </div>
 
+        <!-- INCIDENCIAS -->
+
+        <div class="management-section">
+
+          <div class="management-section-heading">
+
+            <span class="section-number">03</span>
+
+            <div>
+
+              <h3>Incidencias y mantenimiento</h3>
+
+              <p>
+                Seguimiento de problemas relacionados con los equipos.
+              </p>
+
+            </div>
+
+          </div>
+
+          <p class="pending-information">
+            La gestión de incidencias está pendiente de integración
+            con el servidor.
+          </p>
+
+        </div>
+
+        <!-- PIE DE LA VENTANA -->
+
         <div class="management-footer">
-          <span>Los cambios se guardan en este navegador.</span>
-          <button type="button" class="cancel-record-btn" (click)="cerrarEdicion()">
+
+          <span>
+            Los cambios confirmados se guardan mediante el servidor
+            en la base de datos institucional.
+          </span>
+
+          <button
+            type="button"
+            class="cancel-record-btn"
+            [disabled]="procesando()"
+            (click)="cerrarEdicion()"
+          >
             Cerrar
           </button>
+
         </div>
 
       </section>
 
     </div>
+
   }
 
-  <!-- NOTA -->
-  <div class="inventory-note">
-    <div class="note-icon">i</div>
-    <div>
-      <strong>Información del inventario</strong>
-      <p>
-        Los datos de capacidad, equipamiento y estado operativo deben
-        validarse con los responsables de cada espacio. Los cambios
-        realizados actualmente se almacenan localmente en este navegador.
-      </p>
+  <!-- CONFIRMACIÓN DE CAMBIO DE ESTADO -->
+
+  @if (mostrarCambioEstado() && espacioSeleccionado(); as espacio) {
+
+    <div
+      class="management-overlay"
+      (click)="cerrarCambioEstado()"
+    >
+
+      <section
+        class="management-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="state-title"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="management-header">
+
+          <div>
+
+            <span class="module-eyebrow">
+              GESTIÓN INSTITUCIONAL
+            </span>
+
+            <h2 id="state-title">
+              {{
+                estadoDestino() === 'activo'
+                  ? 'Activar espacio'
+                  : 'Desactivar espacio'
+              }}
+            </h2>
+
+            <p>{{ espacio.nombre_espacio }}</p>
+
+          </div>
+
+          <button
+            type="button"
+            class="modal-close-btn"
+            aria-label="Cerrar"
+            [disabled]="procesando()"
+            (click)="cerrarCambioEstado()"
+          >
+            ×
+          </button>
+
+        </div>
+
+        <div class="management-section">
+
+          @if (mensajeError()) {
+
+            <div class="inventory-note" role="alert">
+
+              <div class="note-icon">!</div>
+
+              <div>
+                <strong>Error</strong>
+                <p>{{ mensajeError() }}</p>
+              </div>
+
+            </div>
+
+          }
+
+          <div class="management-section-heading">
+
+            <span class="section-number">!</span>
+
+            <div>
+
+              <h3>Confirmar operación</h3>
+
+              @if (estadoDestino() === 'activo') {
+
+                <p>
+                  El espacio volverá a estar habilitado para recibir
+                  solicitudes de reserva de usuarios autorizados.
+                </p>
+
+              } @else {
+
+                <p>
+                  El espacio dejará de estar habilitado para recibir
+                  nuevas solicitudes de reserva.
+                </p>
+
+                <p>
+                  Esta operación no elimina el espacio, sus equipos
+                  ni el historial de reservas.
+                </p>
+
+                <p>
+                  Antes de continuar, verifica que no existan
+                  reservas aprobadas que puedan verse afectadas.
+                </p>
+
+              }
+
+            </div>
+
+          </div>
+
+          <div class="management-form-grid">
+
+            <label class="management-field">
+
+              <span>Estado actual</span>
+
+              <input
+                type="text"
+                [value]="obtenerEstadoVisible(espacio.activo)"
+                readonly
+              />
+
+            </label>
+
+            <label class="management-field">
+
+              <span>Nuevo estado</span>
+
+              <input
+                type="text"
+                [value]="estadoDestino() === 'activo'
+                  ? 'Activo'
+                  : 'Desactivado'"
+                readonly
+              />
+
+            </label>
+
+          </div>
+
+          <div class="management-actions">
+
+            <button
+              type="button"
+              class="save-space-btn"
+              [disabled]="procesando()"
+              (click)="confirmarCambioEstado()"
+            >
+              {{
+                procesando()
+                  ? 'Procesando...'
+                  : estadoDestino() === 'activo'
+                    ? 'Confirmar activación'
+                    : 'Confirmar desactivación'
+              }}
+            </button>
+
+            <button
+              type="button"
+              class="cancel-record-btn"
+              [disabled]="procesando()"
+              (click)="cerrarCambioEstado()"
+            >
+              Cancelar
+            </button>
+
+          </div>
+
+        </div>
+
+      </section>
+
     </div>
+
+  }
+
+  <!-- NOTA INFORMATIVA -->
+
+  <div class="inventory-note">
+
+    <div class="note-icon">i</div>
+
+    <div>
+
+      <strong>Información del inventario institucional</strong>
+
+      <p>
+        Los espacios y equipos se consultan mediante el servidor.
+        Cada encargado administra únicamente los espacios que tiene
+        asignados. Los cambios realizados se guardan en PostgreSQL
+        cuando el servidor confirma la operación.
+      </p>
+
+    </div>
+
   </div>
 
 </section>

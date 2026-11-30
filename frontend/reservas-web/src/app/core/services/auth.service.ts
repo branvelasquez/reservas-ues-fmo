@@ -91,6 +91,40 @@ export class AuthService {
   }
 
   isLoggedIn(): boolean {
-    return !!this.getToken();
+    return !!this.getToken() && !this.tokenExpirado();
+  }
+
+  // Usuario guardado al iniciar sesión (solo datos de sesión).
+  getUsuario(): LoginResponse['user'] | null {
+    const datos = localStorage.getItem('user');
+
+    if (!datos) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(datos) as LoginResponse['user'];
+    } catch {
+      return null;
+    }
+  }
+
+  // Revisar la fecha de expiración del JWT (claim exp).
+  tokenExpirado(): boolean {
+    const token = this.getToken();
+
+    if (!token) {
+      return true;
+    }
+
+    try {
+      const parte = token.split('.')[1];
+      const base64 = parte.replace(/-/g, '+').replace(/_/g, '/');
+      const datos = JSON.parse(atob(base64)) as { exp?: number };
+
+      return !datos.exp || datos.exp * 1000 <= Date.now();
+    } catch {
+      return true;
+    }
   }
 }

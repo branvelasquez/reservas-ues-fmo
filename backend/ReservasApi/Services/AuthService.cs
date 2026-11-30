@@ -25,15 +25,6 @@ public class AuthService
     private readonly IEmailService _email;
     private readonly ILogger<AuthService> _log;
 
-    private static readonly Dictionary<string, string> DemoPasswords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["admin@ues.edu.sv"] = "Admin123!",
-        ["encargada@ues.edu.sv"] = "Encargado123!",
-        ["academica@ues.edu.sv"] = "Academica123!",
-        ["docente1@ues.edu.sv"] = "Docente123!",
-        ["docente2@ues.edu.sv"] = "Docente123!",
-    };
-
     public AuthService(ReservasDbContext db, IConfiguration cfg, IEmailService email, ILogger<AuthService> log)
     {
         _db = db;
@@ -171,14 +162,7 @@ public class AuthService
             if (exists) return idCarrera.Value;
         }
 
-        var primera = await _db.Carreras.OrderBy(c => c.IdCarrera).FirstOrDefaultAsync();
-        if (primera != null) return primera.IdCarrera;
-
-        // Crear una carrera mínima si la tabla está vacía (no se ejecutó el seed SQL)
-        var nueva = new CarreraModel { Nombre = "Ingeniería de Sistemas Informáticos" };
-        _db.Carreras.Add(nueva);
-        await _db.SaveChangesAsync();
-        return nueva.IdCarrera;
+        throw new InvalidOperationException("Carrera no válida.");
     }
 
     private async Task<int> ResolverAreaAsync(int? idArea)
@@ -189,13 +173,7 @@ public class AuthService
             if (exists) return idArea.Value;
         }
 
-        var primera = await _db.AreasAcademicas.OrderBy(a => a.IdArea).FirstOrDefaultAsync();
-        if (primera != null) return primera.IdArea;
-
-        var nueva = new AreaAcademicaModel { Nombre = "Área de Informática" };
-        _db.AreasAcademicas.Add(nueva);
-        await _db.SaveChangesAsync();
-        return nueva.IdArea;
+        throw new InvalidOperationException("Área académica no válida.");
     }
 
     public async Task ConfirmarCorreoAsync(string correo, string codigo)
@@ -227,7 +205,7 @@ public class AuthService
 
     public async Task EstablecerContrasenaAsync(string correo, string codigo, string contrasena)
     {
-        if (string.IsNullOrWhiteSpace(contrasena) || contrasena.Length < 8)
+        if (string.IsNullOrWhiteSpace(contrasena) || contrasena.Length < 8 || Encoding.UTF8.GetByteCount(contrasena) > 72)
             throw new InvalidOperationException("La contraseña debe tener al menos 8 caracteres");
 
         var correoNorm = correo.Trim().ToLowerInvariant();
@@ -302,16 +280,12 @@ public class AuthService
             try { if (BCrypt.Net.BCrypt.Verify(plain, hash)) return true; }
             catch { }
         }
-        if (DemoPasswords.TryGetValue(correo.Trim(), out var expected) && plain == expected)
-            return true;
-        if (hash.Contains("REEMPLAZAR", StringComparison.OrdinalIgnoreCase) && plain == "Admin123!")
-            return true;
         return false;
     }
 
     private string MakeToken(AuthUserDto u)
     {
-        var keyText = _cfg["Jwt:Key"] ?? "UES_FMO_Reservas_Clave_Secreta_Minimo_32_Caracteres_2026";
+        var keyText = _cfg["Jwt:Key"] ?? "";
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(keyText));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
         var hours = int.Parse(_cfg["Jwt:ExpiresHours"] ?? "8");

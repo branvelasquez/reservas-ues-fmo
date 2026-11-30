@@ -1,7 +1,9 @@
 
-import { Component } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ReservasApiService } from '../../core/services/reservas-api.service';
+import { CatalogosApiService } from '../../core/services/catalogos-api.service';
 
 interface SolicitudReporte {
   codigo: string;
@@ -11,7 +13,7 @@ interface SolicitudReporte {
   fecha: string;
   horaInicio: string;
   horaFin: string;
-  estado: 'Aprobada' | 'Pendiente' | 'Rechazada';
+  estado: 'Aprobada' | 'Pendiente' | 'Rechazada' | 'Cancelada';
 }
 
 @Component({
@@ -21,7 +23,22 @@ interface SolicitudReporte {
   templateUrl: './reportes.html',
   styleUrl: './reportes.css'
 })
-export class ReportesComponent {
+export class ReportesComponent implements OnInit {
+  private api = inject(ReservasApiService);
+  private catalogos = inject(CatalogosApiService);
+  private cd = inject(ChangeDetectorRef);
+  cargando = true;
+  error = '';
+  ngOnInit(): void {
+    this.catalogos.obtenerEspacios().subscribe({next: espacios => {
+      this.espacios = espacios.map(e => e.nombre_espacio); this.cd.markForCheck();
+    }, error: () => { this.error = 'No se pudieron consultar los espacios.'; this.cd.markForCheck(); }});
+    this.api.listar().subscribe({next: datos => {
+      this.solicitudes = datos.map(s => ({codigo: `SOL-${s.idSolicitud}`, espacio: s.nombreEspacio, solicitante: s.solicitante, actividad: s.asignatura, fecha: s.fecha, horaInicio: s.horaInicio, horaFin: s.horaFin, estado: s.idEstado === 3 ? 'Aprobada' : s.idEstado === 4 ? 'Rechazada' : s.idEstado === 5 ? 'Cancelada' : 'Pendiente'}));
+      this.cargando = false; this.cd.markForCheck();
+    }, error: () => { this.cargando = false; this.error = 'No se pudieron consultar las reservas.'; this.cd.markForCheck(); }});
+  }
+
 
   // Filtros
   fechaInicio = '';
@@ -30,16 +47,7 @@ export class ReportesComponent {
   estadoSeleccionado = '';
 
   // Espacios institucionales
-  espacios: string[] = [
-    'Laboratorio de Física',
-    'Laboratorio de Química',
-    'Laboratorio de Industrial',
-    'Laboratorio de Biología',
-    'Laboratorio de Realidad Virtual',
-    'Aula de cómputo A',
-    'Aula de cómputo B',
-    'Aula de cómputo C'
-  ];
+  espacios: string[] = [];
 
   // Sin registros de demostración.
   // Los datos se conectarán posteriormente con la API.

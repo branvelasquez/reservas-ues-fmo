@@ -2,6 +2,7 @@
 <div class="login-container">
 
   <section class="brand-section">
+
     <div class="brand-content">
 
       <div class="logo-placeholder">
@@ -38,12 +39,15 @@
     <div class="brand-footer">
       Sistema de gestión académica institucional
     </div>
+
   </section>
 
   <section class="form-section">
+
     <div class="form-wrapper">
 
       <div class="form-heading">
+
         <span class="form-eyebrow">
           PLATAFORMA INSTITUCIONAL
         </span>
@@ -53,32 +57,37 @@
         <p>
           Ingresá tus credenciales para continuar.
         </p>
+
       </div>
 
       <form (submit)="onLogin($event)">
 
         <div class="form-group">
+
           <label for="username">
-            Usuario o correo institucional
+            Correo institucional
           </label>
 
           <input
             id="username"
-            type="text"
-            placeholder="Ingresá tu usuario o correo"
+            type="email"
+            placeholder="Ingresá tu correo institucional"
             autocomplete="username"
             [(ngModel)]="correo"
             name="correo"
             required
           />
+
         </div>
 
         <div class="form-group">
+
           <label for="password">
             Contraseña
           </label>
 
           <div class="password-wrapper">
+
             <input
               id="password"
               [type]="showPassword() ? 'text' : 'password'"
@@ -96,39 +105,60 @@
             >
               {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
             </button>
+
           </div>
+
         </div>
 
         <div class="forgot-password">
+
           <button
             type="button"
             (click)="openForgotPassword()"
           >
             ¿Olvidaste tu contraseña?
           </button>
+
         </div>
 
-        <button type="submit" class="login-button" [disabled]="loading()">
+        <button
+          type="submit"
+          class="login-button"
+          [disabled]="loading()"
+        >
           {{ loading() ? 'Ingresando...' : 'Iniciar sesión' }}
         </button>
 
       </form>
 
       @if (error()) {
-        <div class="form-message" style="color: #b91c1c;">
+
+        <div
+          class="form-message"
+          role="alert"
+          style="color: #b91c1c;"
+        >
           {{ error() }}
         </div>
+
       }
 
       @if (message()) {
-        <div class="form-message" style="color: #166534;">
+
+        <div
+          class="form-message"
+          role="status"
+          style="color: #166534;"
+        >
           {{ message() }}
         </div>
+
       }
 
       <div class="access-section">
+
         <p>
-          ¿Todavía no tenés acceso a la plataforma?
+          ¿Sos estudiante o docente y todavía no tenés una cuenta?
         </p>
 
         <button
@@ -136,30 +166,21 @@
           class="access-button"
           (click)="showAccessRequest()"
         >
-          Solicitar acceso
+          Crear cuenta
         </button>
-      </div>
 
-      <div class="demo-section">
-        <span class="demo-label">
-          VISTA DE DEMOSTRACIÓN
-        </span>
-
-        <button
-          type="button"
-          class="demo-button"
-          (click)="openDashboardPreview()"
-        >
-          Explorar perfiles de demostración
-        </button>
       </div>
 
       <div class="form-footer">
+
         <span>Universidad de El Salvador</span>
+
         <span>Facultad Multidisciplinaria Oriental</span>
+
       </div>
 
     </div>
-  </section>
+
+  </section> 
 
 </div>

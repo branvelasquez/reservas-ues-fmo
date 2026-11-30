@@ -1,3 +1,13 @@
 
 bin/
 obj/
+
+.env
+.env.local
+**/appsettings.Local.json
+**/node_modules/
+**/.angular/
+**/dist/
+
+# Clave JWT local generada por iniciar-backend.ps1
+.jwt-key.local

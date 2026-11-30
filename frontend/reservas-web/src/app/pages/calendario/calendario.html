@@ -2,56 +2,140 @@
 <section class="calendario-page">
 
   <div class="module-header">
+
     <div>
+
       <span class="module-eyebrow">PLANIFICACIÓN</span>
+
       <h1>Calendario de reservas</h1>
+
       <p>
         Consulta las fechas y la programación de los espacios académicos.
       </p>
+
     </div>
 
     <div class="calendar-status">
+
       <span class="calendar-status-dot"></span>
-      Información actualizada
+
+      @if (cargando() || cargandoEspacios()) {
+
+        Actualizando información...
+
+      } @else if (mensajeError()) {
+
+        Error de conexión
+
+      } @else if (espaciosApi().length === 0) {
+
+        Sin espacios autorizados
+
+      } @else {
+
+        Información actualizada
+
+      }
+
     </div>
+
   </div>
 
+  <!-- Filtro de espacios académicos -->
   <div class="calendar-filter-panel">
+
     <div class="filter-description">
+
       <span class="filter-icon">▣</span>
+
       <div>
+
         <strong>Espacio académico</strong>
-        <small>Selecciona el espacio que deseas consultar.</small>
+
+        <small>
+          Selecciona el espacio que deseas consultar.
+        </small>
+
       </div>
+
     </div>
 
     <select
       [value]="espacioSeleccionado()"
+      [disabled]="cargandoEspacios()"
       (change)="actualizarEspacio($any($event.target).value)"
     >
-      @for (espacio of espacios; track espacio) {
-        <option [value]="espacio">{{ espacio }}</option>
+
+      @for (espacio of espacios(); track espacio) {
+
+        <option [value]="espacio">
+
+          {{ espacio }}
+
+        </option>
+
       }
+
     </select>
+
   </div>
 
+  <!-- Mensaje de error -->
+  @if (mensajeError()) {
+
+    <div class="calendar-information" role="alert">
+
+      <div class="information-icon">!</div>
+
+      <div>
+
+        <strong>No se pudo completar la consulta</strong>
+
+        <p>{{ mensajeError() }}</p>
+
+        <button
+          type="button"
+          class="today-button"
+          (click)="cargarEspacios()"
+        >
+
+          Volver a intentar
+
+        </button>
+
+      </div>
+
+    </div>
+
+  }
+
+  <!-- Calendario mensual -->
   <div class="calendar-layout">
 
     <section class="calendar-panel">
 
       <div class="calendar-heading">
+
         <div>
-          <span class="calendar-heading-label">CALENDARIO MENSUAL</span>
+
+          <span class="calendar-heading-label">
+            CALENDARIO MENSUAL
+          </span>
+
           <h2>{{ nombreMes() }}</h2>
+
         </div>
 
         <div class="calendar-navigation">
+
           <button
             type="button"
             class="today-button"
             (click)="irAHoy()"
           >
+
             Hoy
+
           </button>
 
           <button
@@ -61,7 +145,9 @@
             title="Mes anterior"
             (click)="cambiarMes(-1)"
           >
+
             ‹
+
           </button>
 
           <button
@@ -71,12 +157,18 @@
             title="Mes siguiente"
             (click)="cambiarMes(1)"
           >
+
             ›
+
           </button>
+
         </div>
+
       </div>
 
+      <!-- Días de la semana -->
       <div class="calendar-weekdays">
+
         <span>Lun</span>
         <span>Mar</span>
         <span>Mié</span>
@@ -84,10 +176,14 @@
         <span>Vie</span>
         <span>Sáb</span>
         <span>Dom</span>
+
       </div>
 
+      <!-- Cuadrícula mensual -->
       <div class="calendar-grid">
+
         @for (dia of dias(); track dia.fecha) {
+
           <button
             type="button"
             class="calendar-day"
@@ -95,169 +191,326 @@
             [class.today]="dia.esHoy"
             [class.selected-day]="dia.seleccionado"
             [class.has-reservations]="dia.tieneReservas"
+            [class.weekend-day]="dia.esFinDeSemana"
             [attr.aria-label]="dia.fecha"
             [attr.aria-pressed]="dia.seleccionado"
+            [title]="dia.esFinDeSemana
+              ? 'Fuera de la jornada institucional'
+              : dia.fecha"
             (click)="seleccionarDia(dia.fecha)"
           >
+
             <span>{{ dia.numero }}</span>
 
             @if (dia.tieneReservas) {
+
               <span
                 class="reservation-indicator"
                 [class.pending-indicator]="dia.tieneEnProceso"
-                [class.occupied-indicator]="!dia.tieneEnProceso && dia.tieneAprobadas"
+                [class.occupied-indicator]="
+                  !dia.tieneEnProceso && dia.tieneAprobadas
+                "
+                title="Reservas registradas"
               ></span>
+
             }
 
             @if (dia.esHoy) {
+
               <span class="today-indicator"></span>
+
             }
+
           </button>
+
         }
+
       </div>
 
+      <!-- Referencias del calendario -->
       <div class="calendar-legend">
+
         <div>
+
           <span class="legend-dot today-legend"></span>
+
           <small>Fecha actual</small>
+
         </div>
 
         <div>
+
           <span class="legend-dot selected-legend"></span>
+
           <small>Fecha seleccionada</small>
+
         </div>
 
         <div>
+
           <span class="legend-dot pending-legend"></span>
+
           <small>En proceso</small>
+
         </div>
 
         <div>
+
           <span class="legend-dot occupied-legend"></span>
+
           <small>Ocupado</small>
+
         </div>
+
       </div>
 
     </section>
 
+    <!-- Panel de detalles -->
     <aside class="calendar-detail-panel">
 
       <div class="detail-panel-header">
+
         <span class="detail-panel-icon">▦</span>
+
         <div>
+
           <h3>Detalle del día</h3>
+
           <p>Información de la fecha seleccionada.</p>
+
         </div>
+
       </div>
 
       <div class="selected-date-box">
+
         <small>FECHA SELECCIONADA</small>
+
         <strong>{{ fechaSeleccionadaTexto() }}</strong>
+
       </div>
 
       <div class="selected-space-box">
+
         <small>ESPACIO DE CONSULTA</small>
+
         <strong>{{ espacioSeleccionado() }}</strong>
+
       </div>
 
-      <div class="reservation-counts">
-        <div>
-          <strong>{{ reservasEnProceso().length }}</strong>
-          <small>En proceso</small>
-        </div>
-        <div>
-          <strong>{{ reservasAprobadas().length }}</strong>
-          <small>Ocupadas</small>
-        </div>
-      </div>
+      <!-- Estado de carga -->
+      @if (cargando() || cargandoEspacios()) {
 
-      @if (reservasDelDia().length === 0) {
-        <div class="no-events-box">
-          <div class="no-events-icon">▤</div>
-          <strong>Sin reservas registradas</strong>
+        <div class="no-events-box" role="status">
+
+          <div class="no-events-icon">◷</div>
+
+          <strong>Consultando reservas</strong>
+
           <p>
-            No hay solicitudes pendientes ni reservas aprobadas
-            para esta fecha y espacio.
+            Obteniendo información actualizada del sistema.
           </p>
+
         </div>
+
+      } @else if (mensajeError()) {
+
+        <div class="no-events-box">
+
+          <div class="no-events-icon">!</div>
+
+          <strong>Información no disponible</strong>
+
+          <p>
+            No se pudieron consultar las reservas.
+            Intenta nuevamente.
+          </p>
+
+        </div>
+
+      } @else if (espaciosApi().length === 0) {
+
+        <div class="no-events-box">
+
+          <div class="no-events-icon">▤</div>
+
+          <strong>Sin espacios autorizados</strong>
+
+          <p>
+            No se encontraron espacios académicos
+            asignados a tu perfil.
+          </p>
+
+        </div>
+
       } @else {
-        <div class="calendar-reservations-list">
 
-          @for (reserva of reservasDelDia(); track reserva.id) {
-            <article class="calendar-reservation-card">
+        <!-- Resumen de reservas -->
+        <div class="reservation-counts">
 
-              <div class="reservation-card-top">
-                <span class="reservation-space">
-                  {{ reserva.espacio }}
-                </span>
+          <div>
 
-                <span
-                  class="reservation-status"
-                  [class.pending]="obtenerClaseEstado(reserva) === 'pending'"
-                  [class.occupied]="obtenerClaseEstado(reserva) === 'occupied'"
-                >
-                  {{ obtenerEstadoVisible(reserva) }}
-                </span>
-              </div>
+            <strong>{{ reservasEnProceso().length }}</strong>
 
-              <h4>{{ reserva.tipoActividad }}</h4>
+            <small>En proceso</small>
 
-              <div class="reservation-detail-line">
-                <span>Responsable</span>
-                <strong>{{ reserva.docente }}</strong>
-              </div>
+          </div>
 
-              <div class="reservation-detail-line">
-                <span>Horario</span>
-                <strong>
-                  {{ formatearHora(reserva.horaInicio) }}
-                  – {{ formatearHora(reserva.horaFin) }}
-                </strong>
-              </div>
+          <div>
 
-              <div class="reservation-detail-line">
-                <span>Asignatura</span>
-                <strong>{{ reserva.asignatura }}</strong>
-              </div>
+            <strong>{{ reservasAprobadas().length }}</strong>
 
-              <div class="reservation-reason">
-                <small>Motivo de la actividad</small>
-                <p>{{ reserva.motivo }}</p>
-              </div>
+            <small>Ocupadas</small>
 
-              @if (
-                reserva.estado === 'Pendiente de revisión' ||
-                reserva.estado === 'En revisión'
-              ) {
-                <div class="reservation-notice pending-notice">
-                  Esta solicitud está en proceso de revisión.
-                </div>
-              } @else {
-                <div class="reservation-notice approved-notice">
-                  Esta reserva está aprobada y el espacio se encuentra ocupado.
-                </div>
-              }
-
-            </article>
-          }
+          </div>
 
         </div>
+
+        <!-- Sin reservas -->
+        @if (reservasDelDia().length === 0) {
+
+          <div class="no-events-box">
+
+            <div class="no-events-icon">▤</div>
+
+            <strong>Sin reservas registradas</strong>
+
+            <p>
+              No hay solicitudes pendientes ni reservas
+              aprobadas para esta fecha y espacio.
+            </p>
+
+          </div>
+
+        } @else {
+
+          <!-- Reservas obtenidas desde el backend -->
+          <div class="calendar-reservations-list">
+
+            @for (reserva of reservasDelDia(); track reserva.id_solicitud) {
+
+              <article class="calendar-reservation-card">
+
+                <div class="reservation-card-top">
+
+                  <span class="reservation-space">
+
+                    {{ reserva.nombre_espacio }}
+
+                  </span>
+
+                  <span
+                    class="reservation-status"
+                    [class.pending]="
+                      obtenerClaseEstado(reserva) === 'pending'
+                    "
+                    [class.occupied]="
+                      obtenerClaseEstado(reserva) === 'occupied'
+                    "
+                  >
+
+                    {{ obtenerEstadoVisible(reserva) }}
+
+                  </span>
+
+                </div>
+
+                <h4>Reserva académica</h4>
+
+                <div class="reservation-detail-line">
+
+                  <span>Fecha</span>
+
+                  <strong>{{ reserva.fecha }}</strong>
+
+                </div>
+
+                <div class="reservation-detail-line">
+
+                  <span>Horario</span>
+
+                  <strong>
+
+                    {{ formatearHora(reserva.hora_inicio) }}
+
+                    –
+
+                    {{ formatearHora(reserva.hora_fin) }}
+
+                  </strong>
+
+                </div>
+
+                <div class="reservation-detail-line">
+
+                  <span>Estado</span>
+
+                  <strong>{{ reserva.nombre_estado }}</strong>
+
+                </div>
+
+                @if (obtenerClaseEstado(reserva) === 'pending') {
+
+                  <div class="reservation-notice pending-notice">
+
+                    Esta solicitud está en proceso de revisión.
+
+                  </div>
+
+                } @else {
+
+                  <div class="reservation-notice approved-notice">
+
+                    Esta reserva está aprobada y el espacio
+                    se encuentra ocupado durante el horario indicado.
+
+                  </div>
+
+                }
+
+              </article>
+
+            }
+
+          </div>
+
+        }
+
       }
 
     </aside>
 
   </div>
 
+  <!-- Información general -->
   <div class="calendar-information">
+
     <div class="information-icon">i</div>
+
     <div>
+
       <strong>Información del calendario</strong>
+
       <p>
-        Las solicitudes pendientes se muestran como «En proceso».
-        Únicamente las solicitudes aprobadas se consideran reservas
-        confirmadas. Las solicitudes rechazadas o canceladas no se muestran.
+        Las solicitudes pendientes se muestran como
+        «En proceso». Únicamente las solicitudes aprobadas
+        se consideran reservas confirmadas.
       </p>
+
+      <p>
+        La jornada institucional comprende de lunes a viernes,
+        de 7:00 a. m. a 12:00 p. m. y de 1:00 p. m.
+        a 4:00 p. m.
+      </p>
+
+      <p>
+        Para verificar bloqueos y horarios institucionales,
+        consulta el módulo de Disponibilidad.
+      </p>
+
     </div>
+
   </div>
 
 </section>

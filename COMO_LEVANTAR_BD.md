@@ -1,5 +1,7 @@
 # Cómo levantar PostgreSQL para el API
 
+> ⚠ ADVERTENCIA: `docker compose down -v` elimina el volumen y TODOS los datos (usuarios, espacios, reservas). Úselo solo en una instalación nueva y vacía. Para el uso diario, ejecute `iniciar-backend.ps1`.
+
 ## Credenciales (todas iguales)
 
 | Dato       | Valor            |

@@ -24,16 +24,8 @@
     </button>
   </div>
 
-  <!-- Aviso de demostración -->
-  <div class="demo-notice">
-    <span class="material-symbols-outlined">info</span>
-    <div>
-      <strong>Datos de demostración</strong>
-      <p>
-        La información presentada es de prueba y todavía no está
-        conectada con la base de datos.
-      </p>
-    </div>
+  <div class="demo-notice" *ngIf="cargando || error">
+    {{ error || 'Consultando reservas en PostgreSQL...' }}
   </div>
 
   <!-- Indicadores -->
@@ -138,6 +130,7 @@
           <option value="Aprobada">Aprobadas</option>
           <option value="Pendiente">Pendientes</option>
           <option value="Rechazada">Rechazadas</option>
+          <option value="Cancelada">Canceladas</option>
         </select>
       </div>
 
@@ -334,7 +327,7 @@
       </span>
 
       <span class="demo-label">
-        Información de demostración
+        Información consultada desde la API
       </span>
     </div>
 

@@ -108,15 +108,7 @@
               <span class="card-arrow">→</span>
             </button>
 
-            <button type="button" class="dashboard-card"
-              (click)="selectModule('Gestión de usuarios')">
-              <div class="card-icon">♙</div>
-              <div class="card-content">
-                <h3>Gestión de usuarios</h3>
-                <p>Administrá las cuentas y asignaciones.</p>
-              </div>
-              <span class="card-arrow">→</span>
-            </button>
+
 
           </section>
         }
@@ -217,6 +209,33 @@
           </section>
         }
 
+        <!-- RF10: NOTIFICACIONES -->
+        <section class="dashboard-information" aria-labelledby="titulo-notificaciones">
+          <h2 id="titulo-notificaciones">Notificaciones recientes</h2>
+
+          @if (cargandoNotificaciones()) {
+            <p>Consultando notificaciones...</p>
+          } @else if (errorNotificaciones()) {
+            <p>{{ errorNotificaciones() }}</p>
+          } @else if (notificaciones().length === 0) {
+            <p>No tenés notificaciones por el momento.</p>
+          } @else {
+            <ul class="notification-list">
+              @for (n of notificaciones(); track n.id_notificacion) {
+                <li class="notification-item">
+                  <span class="notification-type">{{ obtenerTipoNotificacion(n.tipo) }}</span>
+                  <span class="notification-subject">{{ n.asunto }}</span>
+                  <time class="notification-date">{{ n.fecha_envio }}</time>
+                </li>
+              }
+            </ul>
+          }
+
+          <button type="button" class="notification-refresh" (click)="cargarNotificaciones()">
+            Actualizar
+          </button>
+        </section>
+
         <section class="dashboard-information">
           <h2>Información del sistema</h2>
           <p>
@@ -228,18 +247,27 @@
       }
 
       <!-- SOLICITUDES DEL ADMINISTRADOR -->
-      @else if (activeModule() === 'Solicitudes') {
-        <app-solicitudes></app-solicitudes>
+      @else if (activeModule() === 'Solicitudes' && userRole === 'administrador') {
+        <app-solicitudes
+          [userRole]="userRole"
+          vista="administracion">
+        </app-solicitudes>
       }
 
       <!-- NUEVA SOLICITUD -->
-      @else if (activeModule() === 'Nueva solicitud') {
-        <app-solicitudes></app-solicitudes>
+      @else if (activeModule() === 'Nueva solicitud' && userRole !== 'administrador') {
+        <app-solicitudes
+          [userRole]="userRole"
+          vista="nueva">
+        </app-solicitudes>
       }
 
       <!-- MIS SOLICITUDES -->
-      @else if (activeModule() === 'Mis solicitudes') {
-        <app-solicitudes></app-solicitudes>
+      @else if (activeModule() === 'Mis solicitudes' && userRole !== 'administrador') {
+        <app-solicitudes
+          [userRole]="userRole"
+          vista="mis">
+        </app-solicitudes>
       }
 
       <!-- DISPONIBILIDAD -->

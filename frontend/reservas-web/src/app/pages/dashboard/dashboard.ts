@@ -6,8 +6,14 @@ import {
   Output,
   signal,
   OnChanges,
-  SimpleChanges
+  SimpleChanges,
+  inject
 } from '@angular/core';
+
+import {
+  NotificacionesApiService,
+  NotificacionApi
+} from '../../core/services/notificaciones-api.service';
 
 import { Sidebar } from '../../shared/sidebar/sidebar';
 import { Topbar } from '../../shared/topbar/topbar';
@@ -53,7 +59,16 @@ export class Dashboard implements OnChanges {
   @Output() toggleThemeEvent = new EventEmitter<void>();
   @Output() closeDashboard = new EventEmitter<void>();
 
+  private readonly notificacionesApi = inject(NotificacionesApiService);
+
   protected readonly activeModule = signal('Inicio');
+
+  // RF10: notificaciones reales del usuario autenticado.
+  protected readonly notificaciones = signal<NotificacionApi[]>([]);
+
+  protected readonly cargandoNotificaciones = signal(false);
+
+  protected readonly errorNotificaciones = signal('');
 
   protected readonly roleNames: Record<UserRole, string> = {
     administrador: 'Administrador / Encargado',
@@ -75,8 +90,7 @@ export class Dashboard implements OnChanges {
       { name: 'Calendario', icon: '▦' },
       { name: 'Espacios', icon: '▣' },
       { name: 'Horarios institucionales', icon: '◫' },
-      { name: 'Reportes', icon: '▥' },
-      { name: 'Gestión de usuarios', icon: '♙' }
+      { name: 'Reportes', icon: '▥' }
     ],
 
     docente: [
@@ -111,11 +125,51 @@ export class Dashboard implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['userRole']) {
       this.activeModule.set('Inicio');
+      this.cargarNotificaciones();
     }
   }
 
   selectModule(module: string): void {
     this.activeModule.set(module);
+
+    if (module === 'Inicio') {
+      this.cargarNotificaciones();
+    }
+  }
+
+  // Consultar las notificaciones desde la API.
+  cargarNotificaciones(): void {
+    this.cargandoNotificaciones.set(true);
+    this.errorNotificaciones.set('');
+
+    this.notificacionesApi.obtenerNotificaciones(8).subscribe({
+      next: datos => {
+        this.notificaciones.set(datos);
+        this.cargandoNotificaciones.set(false);
+      },
+      error: err => {
+        this.notificaciones.set([]);
+        this.cargandoNotificaciones.set(false);
+        this.errorNotificaciones.set(
+          err.error?.error || 'No se pudieron consultar las notificaciones.'
+        );
+      }
+    });
+  }
+
+  obtenerTipoNotificacion(tipo: string): string {
+    switch (tipo) {
+      case 'resultado':
+        return 'Resultado';
+      case 'cambio':
+        return 'Cambio de horario';
+      case 'cancelacion':
+        return 'Cancelación';
+      case 'recordatorio':
+        return 'Recordatorio';
+      default:
+        return tipo;
+    }
   }
 
   toggleTheme(): void {

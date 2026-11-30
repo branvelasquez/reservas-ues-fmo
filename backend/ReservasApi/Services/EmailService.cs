@@ -6,6 +6,12 @@ namespace ReservasApi.Services;
 public interface IEmailService
 {
     Task EnviarCorreoVerificacionAsync(string correoDestino, string nombre, string codigo, string linkConfirmacion);
+
+    /// <summary>
+    /// RF-10: envía una notificación general. Devuelve false solo si el SMTP
+    /// está configurado y el envío falla. Sin SMTP se muestra en consola.
+    /// </summary>
+    Task<bool> EnviarNotificacionAsync(string correoDestino, string nombre, string asunto, string detalle);
 }
 
 /// <summary>
@@ -77,6 +83,43 @@ Si no solicitaste este registro, ignora este mensaje.
         {
             _log.LogError(ex, "Error al enviar correo a {Correo}. Se muestra el código en consola.", correoDestino);
             Console.WriteLine($"[FALLBACK] Código para {correoDestino}: {codigo} | Link: {linkConfirmacion}");
+        }
+    }
+
+    public async Task<bool> EnviarNotificacionAsync(string correoDestino, string nombre, string asunto, string detalle)
+    {
+        var cuerpo = $"Hola {nombre},\n\n{asunto}\n\n{detalle}\n\nSistema de Reservas UES FMO";
+        var host = _cfg["Smtp:Host"];
+
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            Console.WriteLine("=== NOTIFICACIÓN (sin SMTP: se registra en el sistema) ===");
+            Console.WriteLine($"Para: {correoDestino}");
+            Console.WriteLine($"Asunto: {asunto}");
+            Console.WriteLine($"Detalle: {detalle}");
+            Console.WriteLine("==========================================================");
+            return true;
+        }
+
+        try
+        {
+            using var client = new SmtpClient(host, int.Parse(_cfg["Smtp:Port"] ?? "587"))
+            {
+                EnableSsl = bool.Parse(_cfg["Smtp:EnableSsl"] ?? "true"),
+                Credentials = new NetworkCredential(_cfg["Smtp:User"], _cfg["Smtp:Password"])
+            };
+            using var msg = new MailMessage(
+                _cfg["Smtp:From"] ?? "noreply@ues.edu.sv",
+                correoDestino,
+                asunto,
+                cuerpo);
+            await client.SendMailAsync(msg);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Error al enviar notificación a {Correo}", correoDestino);
+            return false;
         }
     }
 }

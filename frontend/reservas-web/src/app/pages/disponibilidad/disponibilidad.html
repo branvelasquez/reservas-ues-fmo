@@ -3,54 +3,87 @@
 
   <!-- Encabezado -->
   <div class="module-header">
+
     <div>
+
       <span class="module-eyebrow">GESTIÓN DE ESPACIOS</span>
+
       <h1>Disponibilidad</h1>
+
       <p>
-        Consultá las reservas, solicitudes en proceso y horarios
-        registrados para los espacios académicos.
+        Consultá las reservas, bloqueos y horarios
+        institucionales de los espacios académicos.
       </p>
+
     </div>
 
     <div class="module-header-icon">
       ◷
     </div>
+
   </div>
 
   <!-- Panel de consulta -->
   <section class="availability-search">
 
     <div class="availability-section-heading">
+
       <div>
+
         <h2>Consultar disponibilidad</h2>
-        <p>Seleccioná el espacio y la fecha que deseas consultar.</p>
+
+        <p>
+          Seleccioná el espacio y la fecha que deseas consultar.
+        </p>
+
       </div>
 
       <span class="search-icon">⌕</span>
+
     </div>
 
     <div class="availability-filters">
 
       <div class="filter-field">
+
         <label for="space">Espacio académico</label>
 
         <select
           id="space"
           [value]="espacioSeleccionado()"
+          [disabled]="cargandoEspacios()"
           (change)="actualizarEspacio($event)">
 
-          <option value="">Seleccioná un espacio</option>
+          <option value="">
 
-          @for (espacio of espacios; track espacio) {
-            <option [value]="espacio">
-              {{ espacio }}
+            @if (cargandoEspacios()) {
+
+              Cargando espacios...
+
+            } @else {
+
+              Seleccioná un espacio
+
+            }
+
+          </option>
+
+          @for (espacio of espacios(); track espacio.id_espacio) {
+
+            <option [value]="espacio.id_espacio">
+
+              {{ espacio.nombre_espacio }}
+
             </option>
+
           }
 
         </select>
+
       </div>
 
       <div class="filter-field">
+
         <label for="date">Fecha de consulta</label>
 
         <input
@@ -58,6 +91,7 @@
           type="date"
           [value]="fechaSeleccionada()"
           (change)="actualizarFecha($event)">
+
       </div>
 
       <div class="filter-actions">
@@ -69,7 +103,17 @@
           (click)="consultarDisponibilidad()">
 
           <span>⌕</span>
-          Consultar
+
+          @if (cargando()) {
+
+            Consultando...
+
+          } @else {
+
+            Consultar
+
+          }
+
         </button>
 
         <button
@@ -78,82 +122,195 @@
           (click)="limpiarFiltros()">
 
           Limpiar
+
         </button>
 
       </div>
 
     </div>
 
+    <!-- Jornada institucional -->
+    <div class="availability-date-heading">
+
+      <span class="pending-label">JORNADA INSTITUCIONAL</span>
+
+      <p>
+
+        Lunes a viernes:
+        7:00 a. m. a 12:00 p. m.
+        y 1:00 p. m. a 4:00 p. m.
+
+      </p>
+
+      <p>
+
+        No se permiten reservas durante el mediodía
+        ni los fines de semana.
+
+      </p>
+
+    </div>
+
+    <!-- Mensajes de error -->
+    @if (mensajeError()) {
+
+      <div class="availability-empty-state" role="alert">
+
+        <h3>No se pudo completar la consulta</h3>
+
+        <p>{{ mensajeError() }}</p>
+
+      </div>
+
+    }
+
+    @if (!cargandoEspacios() && espacios().length === 0) {
+
+      <div class="availability-empty-state">
+
+        <p>
+          No se encontraron espacios académicos
+          autorizados para tu perfil.
+        </p>
+
+        <button
+          type="button"
+          class="availability-clear-button"
+          (click)="cargarEspacios()">
+
+          Volver a consultar espacios
+
+        </button>
+
+      </div>
+
+    }
+
   </section>
 
-  <!-- Referencias -->
+  <!-- Referencias de disponibilidad -->
   <section class="availability-legend-section">
 
     <div class="availability-section-heading">
+
       <div>
+
         <h2>Estados de disponibilidad</h2>
-        <p>Identificá la situación de cada reserva.</p>
+
+        <p>
+          Identificá la situación de cada horario.
+        </p>
+
       </div>
+
     </div>
 
     <div class="availability-legend">
 
       <div class="legend-item">
+
         <span class="legend-dot available"></span>
+
         <div>
+
           <strong>Disponible</strong>
-          <small>Sin solicitudes registradas</small>
+
+          <small>Horario sin restricciones</small>
+
         </div>
+
       </div>
 
       <div class="legend-item">
+
         <span class="legend-dot pending"></span>
+
         <div>
+
           <strong>En proceso</strong>
-          <small>Solicitud pendiente de revisión</small>
+
+          <small>Solicitud pendiente o en revisión</small>
+
         </div>
+
       </div>
 
       <div class="legend-item">
+
         <span class="legend-dot occupied"></span>
+
         <div>
+
           <strong>Ocupado</strong>
+
           <small>Reserva aprobada</small>
+
         </div>
+
       </div>
 
       <div class="legend-item">
+
         <span class="legend-dot blocked"></span>
+
         <div>
+
           <strong>Bloqueado</strong>
+
           <small>Restricción institucional</small>
+
         </div>
+
       </div>
 
     </div>
 
   </section>
 
-  <!-- Resultados -->
+  <!-- Resultados de la consulta -->
   <section class="availability-calendar-section">
 
     <div class="availability-section-heading calendar-heading">
+
       <div>
+
         <h2>Resultado de la consulta</h2>
 
         <p>
-          @if (espacioSeleccionado()) {
-            {{ espacioSeleccionado() }}
+
+          @if (nombreEspacioSeleccionado()) {
+
+            {{ nombreEspacioSeleccionado() }}
+
           } @else {
-            Seleccioná un espacio para consultar su disponibilidad.
+
+            Seleccioná un espacio académico.
+
           }
+
         </p>
+
       </div>
 
       <span class="calendar-symbol">▦</span>
+
     </div>
 
-    @if (!consultaRealizada()) {
+    @if (cargando()) {
+
+      <div class="availability-empty-state" role="status">
+
+        <div class="empty-calendar-icon">◷</div>
+
+        <h3>Consultando disponibilidad</h3>
+
+        <p>
+          Obteniendo información actualizada del sistema.
+        </p>
+
+      </div>
+
+    } @else if (!consultaRealizada()) {
 
       <div class="availability-empty-state">
 
@@ -162,8 +319,8 @@
         <h3>Prepará tu consulta</h3>
 
         <p>
-          Seleccioná un espacio académico y una fecha para
-          consultar sus reservas y solicitudes en proceso.
+          Seleccioná un espacio académico y una fecha
+          para consultar su disponibilidad.
         </p>
 
       </div>
@@ -173,216 +330,251 @@
       <div class="availability-results">
 
         <div class="availability-date-heading">
+
           <span class="pending-label">FECHA CONSULTADA</span>
 
-          <h3>{{ formatearFecha(fechaSeleccionada()) }}</h3>
+          <h3>
+            {{ formatearFecha(fechaSeleccionada()) }}
+          </h3>
 
           <p>
-            Información registrada para el espacio seleccionado.
+            Información actualizada del espacio seleccionado.
           </p>
+
         </div>
 
         <!-- Resumen -->
         <div class="availability-summary">
 
           <div class="summary-card">
+
             <strong>{{ reservasEnProceso().length }}</strong>
+
             <span>En proceso</span>
+
           </div>
 
           <div class="summary-card">
+
             <strong>{{ reservasAprobadas().length }}</strong>
+
             <span>Reservas aprobadas</span>
+
           </div>
 
           <div class="summary-card">
-            <strong>{{ reservasDelDia().length }}</strong>
-            <span>Total de registros</span>
+
+            <strong>{{ bloqueosDelDia().length }}</strong>
+
+            <span>Bloqueos temporales</span>
+
+          </div>
+
+          <div class="summary-card">
+
+            <strong>{{ horariosInstitucionales().length }}</strong>
+
+            <span>Horarios institucionales</span>
+
+          </div>
+
+        </div>
+
+        <!-- Sin registros -->
+        @if (
+          reservasDelDia().length === 0 &&
+          bloqueosDelDia().length === 0 &&
+          horariosInstitucionales().length === 0
+        ) {
+
+          <div class="availability-empty-state">
+
+            <div class="empty-calendar-icon">✓</div>
+
+            <h3>Espacio disponible</h3>
+
+            <p>
+              No se encontraron reservas, bloqueos
+              ni horarios institucionales para esta fecha.
+            </p>
+
+            <p>
+              Podés solicitar una reserva dentro
+              de la jornada institucional.
+            </p>
+
+          </div>
+
+        }
+
+        <!-- Reservas registradas -->
+        <div class="availability-section-heading">
+
+          <div>
+
+            <h2>Reservas y solicitudes</h2>
+
+            <p>
+              Horarios registrados para el espacio académico.
+            </p>
+
           </div>
 
         </div>
 
         @if (reservasDelDia().length === 0) {
 
-          <div class="availability-empty-state">
-
-            <div class="empty-calendar-icon">✓</div>
-
-            <h3>Sin solicitudes registradas</h3>
-
-            <p>
-              No hay solicitudes pendientes ni reservas aprobadas
-              registradas para este espacio y fecha.
-            </p>
-
-            <p>
-              Recordá que también deben verificarse los horarios
-              institucionales y posibles bloqueos antes de solicitar
-              una reserva.
-            </p>
-
-          </div>
+          <p>No hay reservas registradas para esta fecha.</p>
 
         } @else {
 
-          <div class="availability-reservations">
+          @for (reserva of reservasDelDia(); track $index) {
 
-            <h3>Reservas y solicitudes registradas</h3>
+            <div class="summary-card">
 
-            @for (reserva of reservasDelDia(); track reserva.id) {
+              <strong>
 
-              <article class="availability-reservation-card">
+                {{ formatearHora(reserva.hora_inicio) }}
 
-                <div class="reservation-card-header">
+                -
 
-                  <div>
-                    <span class="reservation-id">
-                      {{ reserva.id }}
-                    </span>
+                {{ formatearHora(reserva.hora_fin) }}
 
-                    <h4>{{ reserva.tipoActividad }}</h4>
-                  </div>
+              </strong>
 
-                  <span
-                    class="reservation-status"
-                    [ngClass]="obtenerClaseEstado(reserva)">
+              <span>
 
-                    {{ obtenerEstadoVisible(reserva) }}
+                <span
+                  class="legend-dot"
+                  [ngClass]="obtenerClaseEstado(reserva)">
+                </span>
 
-                  </span>
+                {{ obtenerEstadoVisible(reserva) }}
 
-                </div>
+              </span>
 
-                <div class="reservation-card-information">
+            </div>
 
-                  <div class="reservation-information-item">
-                    <span>Responsable</span>
-                    <strong>{{ reserva.docente }}</strong>
-                  </div>
+          }
 
-                  <div class="reservation-information-item">
-                    <span>Fecha</span>
-                    <strong>{{ formatearFecha(reserva.fecha) }}</strong>
-                  </div>
+        }
 
-                  <div class="reservation-information-item">
-                    <span>Horario</span>
-                    <strong>
-                      {{ formatearHora(reserva.horaInicio) }}
-                      -
-                      {{ formatearHora(reserva.horaFin) }}
-                    </strong>
-                  </div>
+        <!-- Bloqueos temporales -->
+        <div class="availability-section-heading">
 
-                  <div class="reservation-information-item">
-                    <span>Asignatura</span>
-                    <strong>{{ reserva.asignatura }}</strong>
-                  </div>
+          <div>
 
-                  <div class="reservation-information-item">
-                    <span>Carrera</span>
-                    <strong>{{ reserva.carrera }}</strong>
-                  </div>
+            <h2>Bloqueos temporales</h2>
 
-                  <div class="reservation-information-item">
-                    <span>Participantes</span>
-                    <strong>{{ reserva.participantes }}</strong>
-                  </div>
-
-                </div>
-
-                <div class="reservation-reason">
-
-                  <strong>Motivo de la reserva</strong>
-
-                  <p>{{ reserva.motivo }}</p>
-
-                </div>
-
-                @if (
-                  reserva.estado === 'Pendiente de revisión' ||
-                  reserva.estado === 'En revisión'
-                ) {
-
-                  <div class="reservation-notice pending-notice">
-                    <span>◷</span>
-
-                    <p>
-                      Esta solicitud está en proceso de revisión.
-                      Se notificará al solicitante cuando sea aprobada
-                      o rechazada.
-                    </p>
-                  </div>
-
-                } @else {
-
-                  <div class="reservation-notice approved-notice">
-                    <span>✓</span>
-
-                    <p>
-                      Esta reserva ha sido aprobada y el espacio
-                      se encuentra ocupado durante el horario indicado.
-                    </p>
-                  </div>
-
-                }
-
-              </article>
-
-            }
+            <p>
+              Restricciones registradas para el espacio.
+            </p>
 
           </div>
+
+        </div>
+
+        @if (bloqueosDelDia().length === 0) {
+
+          <p>No hay bloqueos temporales registrados.</p>
+
+        } @else {
+
+          @for (bloqueo of bloqueosDelDia(); track bloqueo.id_bloqueo) {
+
+            <div class="summary-card">
+
+              <strong>
+
+                <span class="legend-dot blocked"></span>
+
+                Bloqueado
+
+              </strong>
+
+              <p>
+
+                Inicio:
+                {{ formatearFechaHora(bloqueo.inicio) }}
+
+              </p>
+
+              <p>
+
+                Finalización:
+                {{ formatearFechaHora(bloqueo.fin) }}
+
+              </p>
+
+              <p>Motivo: {{ bloqueo.motivo }}</p>
+
+            </div>
+
+          }
+
+        }
+
+        <!-- Horarios institucionales -->
+        <div class="availability-section-heading">
+
+          <div>
+
+            <h2>Horarios institucionales</h2>
+
+            <p>
+              Actividades académicas programadas.
+            </p>
+
+          </div>
+
+        </div>
+
+        @if (horariosInstitucionales().length === 0) {
+
+          <p>
+            No hay horarios institucionales registrados
+            para esta fecha.
+          </p>
+
+        } @else {
+
+          @for (
+            horario of horariosInstitucionales();
+            track horario.id_horario
+          ) {
+
+            <div class="summary-card">
+
+              <strong>{{ horario.asignatura }}</strong>
+
+              <span>
+
+                {{ formatearHora(horario.hora_inicio) }}
+
+                -
+
+                {{ formatearHora(horario.hora_fin) }}
+
+              </span>
+
+              <p>
+
+                Docente:
+                {{ horario.docente_titular }}
+
+              </p>
+
+              <p>Horario institucional registrado</p>
+
+            </div>
+
+          }
 
         }
 
       </div>
 
     }
-
-  </section>
-
-  <!-- Información complementaria -->
-  <section class="availability-information">
-
-    <div class="information-heading">
-      <span class="information-heading-icon">i</span>
-
-      <div>
-        <h3>¿Cómo se determina la disponibilidad?</h3>
-        <p>
-          El sistema considera las siguientes fuentes de información:
-        </p>
-      </div>
-    </div>
-
-    <div class="availability-information-grid">
-
-      <div class="information-card">
-        <span class="information-card-number">01</span>
-        <strong>Horarios institucionales</strong>
-        <p>
-          Planificación académica correspondiente al ciclo.
-        </p>
-      </div>
-
-      <div class="information-card">
-        <span class="information-card-number">02</span>
-        <strong>Reservas y solicitudes</strong>
-        <p>
-          Solicitudes pendientes y reservas aprobadas para
-          el espacio y horario consultados.
-        </p>
-      </div>
-
-      <div class="information-card">
-        <span class="information-card-number">03</span>
-        <strong>Bloqueos temporales</strong>
-        <p>
-          Periodos en los que el espacio no puede reservarse.
-        </p>
-      </div>
-
-    </div>
 
   </section>
 

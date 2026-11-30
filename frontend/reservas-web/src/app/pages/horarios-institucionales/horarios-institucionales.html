@@ -1,663 +1,974 @@
 
 <div class="horarios-page">
 
+  @if (errorConsulta()) {
+    <div class="validation-message error">
+      <strong>Error de conexión</strong>
+      <p>{{ errorConsulta() }}</p>
+
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="actualizarDatos()">
+        Reintentar
+      </button>
+    </div>
+  }
+
+  @if (mensajeValidacion() && !mostrarFormularioHorario()) {
+    <div
+      class="validation-message"
+      [class.error]="tipoMensaje() === 'error'"
+      [class.success]="tipoMensaje() === 'exito'">
+
+      <strong>
+        {{ tipoMensaje() === 'error'
+          ? '⚠ Error detectado'
+          : '✓ Operación correcta' }}
+      </strong>
+
+      <p>{{ mensajeValidacion() }}</p>
+
+    </div>
+  }
+
+  @if (cargando()) {
+    <div class="catalog-note">
+      <span class="note-icon">i</span>
+      <p>Consultando información institucional...</p>
+    </div>
+  }
+
   @if (!espacioSeleccionado()) {
+
     <section class="module-header">
+
       <div>
-        <span class="section-eyebrow">GESTIÓN ACADÉMICA</span>
+        <span class="section-eyebrow">
+          GESTIÓN ACADÉMICA
+        </span>
+
         <h1>Horarios institucionales</h1>
+
         <p>
-          Seleccioná un laboratorio o aula de cómputo para administrar
-          sus horarios institucionales.
+          Consulta y administra los horarios institucionales
+          de los espacios autorizados.
         </p>
       </div>
 
-      <span class="provisional-badge">
-        <span class="status-dot"></span>
-        Inventario provisional
-      </span>
+      <button
+        type="button"
+        class="secondary-button"
+        [disabled]="cargando() || procesando()"
+        (click)="actualizarDatos()">
+        Actualizar información
+      </button>
+
     </section>
 
     <section class="schedule-summary">
+
       <article class="summary-card">
+
         <div class="summary-icon blue-icon">▣</div>
+
         <div>
-          <span>Espacios registrados</span>
-          <strong>{{ espacios.length }}</strong>
+          <span>Espacios autorizados</span>
+          <strong>{{ totalEspacios() }}</strong>
         </div>
+
       </article>
 
       <article class="summary-card">
+
         <div class="summary-icon gold-icon">◷</div>
+
         <div>
           <span>Horarios registrados</span>
           <strong>{{ totalHorarios() }}</strong>
         </div>
+
       </article>
 
       <article class="summary-card">
+
         <div class="summary-icon orange-icon">▤</div>
+
         <div>
-          <span>Solicitudes pendientes</span>
-          <strong>{{ totalSolicitudesPendientes() }}</strong>
+          <span>Ciclos académicos</span>
+          <strong>{{ totalCiclos() }}</strong>
         </div>
+
       </article>
+
+    </section>
+
+    <!-- RF21: CICLOS ACADÉMICOS -->
+    <section class="schedule-section cycles-section" aria-labelledby="titulo-ciclos">
+
+      <div class="section-toolbar">
+
+        <div>
+          <h2 id="titulo-ciclos">Ciclos académicos</h2>
+          <p>
+            Las reservas solo se aceptan en fechas dentro de un ciclo registrado.
+          </p>
+        </div>
+
+        @if (esEncargado) {
+          <button
+            type="button"
+            class="approve-button"
+            [disabled]="cargando() || procesando()"
+            (click)="alternarFormularioCiclo()">
+            {{ mostrarFormularioCiclo() ? 'Cancelar' : '+ Registrar ciclo' }}
+          </button>
+        }
+
+      </div>
+
+      @if (mostrarFormularioCiclo() && esEncargado) {
+
+        <form class="form-grid" (ngSubmit)="guardarCiclo()">
+
+          <label class="full-field">
+            Nombre del ciclo
+            <input
+              type="text"
+              name="nombreCiclo"
+              [(ngModel)]="nuevoCiclo.nombre"
+              placeholder="Ejemplo: Ciclo II-2026"
+              maxlength="50"
+              [disabled]="procesando()"
+              required>
+          </label>
+
+          <label>
+            Fecha de inicio
+            <input
+              type="date"
+              name="fechaInicioCiclo"
+              [(ngModel)]="nuevoCiclo.fechaInicio"
+              [disabled]="procesando()"
+              required>
+          </label>
+
+          <label>
+            Fecha de finalización
+            <input
+              type="date"
+              name="fechaFinCiclo"
+              [(ngModel)]="nuevoCiclo.fechaFin"
+              [disabled]="procesando()"
+              required>
+          </label>
+
+          <div class="modal-actions full-field">
+            <button
+              type="submit"
+              class="approve-button"
+              [disabled]="procesando()">
+              {{ procesando() ? 'Guardando...' : 'Guardar ciclo' }}
+            </button>
+          </div>
+
+        </form>
+
+      }
+
+      @if (ciclos().length > 0) {
+
+        <ul class="cycles-list">
+          @for (ciclo of ciclos(); track ciclo.id_ciclo) {
+            <li>
+              <strong>{{ ciclo.nombre_ciclo }}</strong>
+              <span>{{ ciclo.fecha_inicio }} — {{ ciclo.fecha_fin }}</span>
+              <span>{{ obtenerEstadoCiclo(ciclo.id_ciclo) }}</span>
+            </li>
+          }
+        </ul>
+
+      } @else if (!cargando()) {
+
+        <p class="form-note">
+          No hay ciclos académicos registrados. Registrá uno para habilitar las reservas.
+        </p>
+
+      }
+
     </section>
 
     <div class="catalog-heading">
+
       <div>
+
         <h2>Seleccionar espacio</h2>
-        <p>Ingresá al espacio que necesitás administrar.</p>
+
+        <p>
+          Selecciona el espacio que necesitas consultar.
+        </p>
+
       </div>
-      <span class="catalog-count">{{ espacios.length }} espacios</span>
+
+      <span class="catalog-count">
+        {{ espacios().length }} espacios
+      </span>
+
     </div>
 
     <section class="spaces-grid">
-      @for (espacio of espacios; track espacio.id) {
+
+      @for (espacio of espacios(); track espacio.id_espacio) {
+
         <button
           type="button"
           class="space-card"
+          [disabled]="cargando() || procesando()"
           (click)="abrirEspacio(espacio)">
 
           <div class="space-card-top">
+
             <span class="space-icon">
-              {{ espacio.tipo === 'Laboratorio' ? '⚗' : '▣' }}
+              {{ espacio.nombre_tipo === 'laboratorio'
+                ? '⚗'
+                : '▣' }}
             </span>
-            <span class="space-code">{{ espacio.codigo }}</span>
+
+            <span class="space-code">
+              ESP-{{ espacio.id_espacio }}
+            </span>
+
           </div>
 
           <div class="space-card-content">
-            <span class="space-type">{{ espacio.tipo }}</span>
-            <h3>{{ espacio.nombre }}</h3>
+
+            <span class="space-type">
+              {{ obtenerTipoEspacio(espacio.nombre_tipo) }}
+            </span>
+
+            <h3>{{ espacio.nombre_espacio }}</h3>
+
             <p class="space-location">
+
               <span>⌖</span>
-              {{ espacio.ubicacion }}
+
+              {{ espacio.ubicacion_espacio }}
+
             </p>
+
           </div>
 
           <div class="space-card-footer">
+
             <div class="space-stat">
-              <strong>{{ horariosPorEspacio(espacio.id) }}</strong>
+
+              <strong>
+                {{ horariosPorEspacio(espacio.id_espacio) }}
+              </strong>
+
               <span>Horarios</span>
+
             </div>
 
             <div class="space-stat">
-              <strong>{{ pendientesPorEspacio(espacio.id) }}</strong>
-              <span>Pendientes</span>
+
+              <strong>
+                {{ espacio.activo ? 'Activo' : 'Desactivado' }}
+              </strong>
+
+              <span>Estado</span>
+
             </div>
 
-            <span class="space-open">Abrir espacio →</span>
+            <span class="space-open">
+              Abrir espacio →
+            </span>
+
           </div>
+
         </button>
+
+      } @empty {
+
+        @if (!cargando() && !errorConsulta()) {
+
+          <div class="empty-state">
+
+            <div class="empty-icon">▣</div>
+
+            <h3>No hay espacios autorizados</h3>
+
+            <p>
+              No existen espacios disponibles para tu perfil.
+            </p>
+
+          </div>
+
+        }
+
       }
+
     </section>
 
     <div class="catalog-note">
+
       <span class="note-icon">i</span>
+
       <p>
-        Los horarios se administran individualmente por espacio.
-        La información mostrada corresponde a esta demostración y todavía
-        no está conectada a la base de datos institucional.
+        Los horarios y ciclos académicos se consultan
+        mediante la API institucional.
+        Los horarios de ciclos anteriores se conservan.
       </p>
+
     </div>
+
   }
 
   @if (espacioSeleccionado(); as espacio) {
+
     <section class="module-header detail-header">
+
       <div>
+
         <button
           type="button"
           class="back-button"
+          [disabled]="procesando()"
           (click)="volverAlCatalogo()">
+
           ← Volver a espacios
+
         </button>
 
-        <span class="section-eyebrow">{{ espacio.codigo }}</span>
-        <h1>{{ espacio.nombre }}</h1>
+        <span class="section-eyebrow">
+          ESP-{{ espacio.id_espacio }}
+        </span>
+
+        <h1>{{ espacio.nombre_espacio }}</h1>
+
         <p>
-          Administración individual de horarios y solicitudes de modificación.
+          Programación académica del espacio seleccionado.
         </p>
+
       </div>
 
-      <span class="provisional-badge">
-        <span class="status-dot"></span>
-        Módulo de espacio
-      </span>
+      <button
+        type="button"
+        class="secondary-button"
+        [disabled]="cargando() || procesando()"
+        (click)="actualizarDatos()">
+
+        Actualizar información
+
+      </button>
+
     </section>
 
     <section class="space-detail-card">
+
       <div class="detail-space-icon">
-        {{ espacio.tipo === 'Laboratorio' ? '⚗' : '▣' }}
+
+        {{ espacio.nombre_tipo === 'laboratorio'
+          ? '⚗'
+          : '▣' }}
+
       </div>
 
       <div class="detail-space-info">
-        <span>{{ espacio.tipo }}</span>
-        <strong>{{ espacio.nombre }}</strong>
-        <small>{{ espacio.ubicacion }}</small>
+
+        <span>
+          {{ obtenerTipoEspacio(espacio.nombre_tipo) }}
+        </span>
+
+        <strong>
+          {{ espacio.nombre_espacio }}
+        </strong>
+
+        <small>
+          {{ espacio.ubicacion_espacio }}
+        </small>
+
       </div>
 
       <div class="detail-responsible">
+
         <span>Responsable de gestión</span>
-        <strong>{{ espacio.encargado }}</strong>
+
+        <strong>
+          {{ espacio.encargado || 'No identificado' }}
+        </strong>
+
       </div>
+
     </section>
 
     <section class="schedule-summary detail-summary">
+
       <article class="summary-card">
+
         <div class="summary-icon blue-icon">◷</div>
-        <div>
-          <span>Horarios de este espacio</span>
-          <strong>{{ horariosDelEspacio().length }}</strong>
-        </div>
-      </article>
 
-      <article class="summary-card">
-        <div class="summary-icon orange-icon">▤</div>
         <div>
-          <span>Solicitudes pendientes</span>
+
+          <span>Horarios registrados</span>
+
           <strong>
-            {{ solicitudesDelEspacio().filter(s => s.estado === 'Pendiente de revisión').length }}
+            {{ horariosPorEspacio(espacio.id_espacio) }}
           </strong>
+
         </div>
+
       </article>
 
       <article class="summary-card">
-        <div class="summary-icon gold-icon">▥</div>
+
+        <div class="summary-icon orange-icon">▤</div>
+
         <div>
-          <span>Movimientos registrados</span>
-          <strong>{{ historialDelEspacio().length }}</strong>
+
+          <span>Horarios consultados</span>
+
+          <strong>
+            {{ horariosDelEspacio().length }}
+          </strong>
+
         </div>
+
       </article>
+
+      <article class="summary-card">
+
+        <div class="summary-icon gold-icon">▥</div>
+
+        <div>
+
+          <span>Capacidad del espacio</span>
+
+          <strong>
+            {{ espacio.capacidad_espacio }}
+          </strong>
+
+        </div>
+
+      </article>
+
     </section>
 
-    <nav class="schedule-tabs">
-      <button
-        type="button"
-        [class.active]="vistaActiva() === 'horarios'"
-        (click)="cambiarVista('horarios')">
-        <span>◷</span>
-        Horarios
-        <span class="tab-count">{{ horariosDelEspacio().length }}</span>
-      </button>
+    <section class="schedule-section">
 
-      <button
-        type="button"
-        [class.active]="vistaActiva() === 'solicitudes'"
-        (click)="cambiarVista('solicitudes')">
-        <span>▤</span>
-        Solicitudes
-        <span class="tab-count">{{ solicitudesDelEspacio().length }}</span>
-      </button>
+      <div class="section-toolbar">
 
-      <button
-        type="button"
-        [class.active]="vistaActiva() === 'historial'"
-        (click)="cambiarVista('historial')">
-        <span>▥</span>
-        Historial
-        <span class="tab-count">{{ historialDelEspacio().length }}</span>
-      </button>
-    </nav>
+        <div>
 
-    @if (vistaActiva() === 'horarios') {
-      <section class="schedule-section">
-        <div class="section-toolbar">
-          <div>
-            <h2>Horarios registrados</h2>
-            <p>Programación institucional correspondiente a este espacio.</p>
-          </div>
+          <h2>Horarios registrados</h2>
+
+          <p>
+            Consulta los horarios vigentes y de ciclos anteriores.
+          </p>
+
+        </div>
+
+        @if (puedeRegistrar()) {
 
           <button
             type="button"
             class="primary-button"
+            [disabled]="procesando() || cargando()"
             (click)="abrirFormularioHorario()">
+
             + Registrar horario
+
           </button>
+
+        }
+
+      </div>
+
+      <div class="form-grid">
+
+        <label>
+
+          Filtrar por ciclo académico
+
+          <select
+            name="cicloFiltro"
+            [value]="cicloFiltro()"
+            [disabled]="procesando()"
+            (change)="actualizarFiltroCiclo($any($event.target).value)">
+
+            <option value="0">
+              Todos los ciclos
+            </option>
+
+            @for (ciclo of ciclos(); track ciclo.id_ciclo) {
+
+              <option [value]="ciclo.id_ciclo">
+
+                {{ ciclo.nombre_ciclo }}
+                — {{ obtenerEstadoCiclo(ciclo.id_ciclo) }}
+
+              </option>
+
+            }
+
+          </select>
+
+        </label>
+
+      </div>
+
+      @if (!espacio.activo) {
+
+        <div class="catalog-note">
+
+          <span class="note-icon">i</span>
+
+          <p>
+            Este espacio está desactivado.
+            Sus horarios únicamente pueden consultarse.
+          </p>
+
         </div>
 
-        @if (horariosDelEspacio().length > 0) {
-          <div class="table-wrapper">
-            <table class="schedule-table">
-              <thead>
-                <tr>
-                  <th>Asignatura</th>
-                  <th>Grupo</th>
-                  <th>Docente</th>
-                  <th>Día</th>
-                  <th>Horario</th>
-                  <th>Período</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
+      }
 
-              <tbody>
-                @for (horario of horariosDelEspacio(); track horario.id) {
-                  <tr>
-                    <td class="subject-cell">{{ horario.asignatura }}</td>
-                    <td>{{ horario.grupo || 'No indicado' }}</td>
-                    <td>{{ horario.docente }}</td>
-                    <td>{{ horario.dia }}</td>
-                    <td class="time-cell">
-                      {{ horario.horaInicio }} - {{ horario.horaFin }}
-                    </td>
-                    <td>{{ obtenerPeriodo(horario) }}</td>
-                    <td>
+      @if (esEncargado && ciclosDisponibles().length === 0) {
+
+        <div class="catalog-note">
+
+          <span class="note-icon">i</span>
+
+          <p>
+            No existen ciclos académicos vigentes o próximos.
+            No es posible registrar nuevos horarios.
+          </p>
+
+        </div>
+
+      }
+
+      @if (horariosDelEspacio().length > 0) {
+
+        <div class="table-wrapper">
+
+          <table class="schedule-table">
+
+            <thead>
+
+              <tr>
+
+                <th>Asignatura</th>
+                <th>Docente titular</th>
+                <th>Día</th>
+                <th>Horario</th>
+                <th>Ciclo académico</th>
+                <th>Estado del ciclo</th>
+                <th>Acciones</th>
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              @for (
+                horario of horariosDelEspacio();
+                track horario.id_horario
+              ) {
+
+                <tr>
+
+                  <td class="subject-cell">
+                    {{ horario.asignatura }}
+                  </td>
+
+                  <td>
+                    {{ horario.docente_titular }}
+                  </td>
+
+                  <td>
+                    {{ obtenerDiaVisible(horario.dia_semana) }}
+                  </td>
+
+                  <td class="time-cell">
+
+                    {{ formatearHora(horario.hora_inicio) }}
+                    -
+                    {{ formatearHora(horario.hora_fin) }}
+
+                  </td>
+
+                  <td>
+                    {{ obtenerPeriodo(horario) }}
+                  </td>
+
+                  <td>
+                    {{ obtenerEstadoCiclo(horario.id_ciclo) }}
+                  </td>
+
+                  <td>
+
+                    @if (puedeEditar(horario)) {
+
                       <button
                         type="button"
                         class="table-action"
-                        (click)="abrirFormularioSolicitud(horario)">
-                        Solicitar cambio
+                        [disabled]="procesando() || cargando()"
+                        (click)="abrirEdicionHorario(horario)">
+
+                        Modificar
+
                       </button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
+
+                    } @else {
+
+                      <span>Solo consulta</span>
+
+                    }
+
+                  </td>
+
+                </tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      } @else {
+
+        @if (!cargando() && !errorConsulta()) {
+
           <div class="empty-state">
+
             <div class="empty-icon">◷</div>
-            <h3>Aún no hay horarios registrados</h3>
+
+            <h3>No hay horarios registrados</h3>
+
             <p>
-              Cuando se reciban los horarios asignados por Académica,
-              el responsable podrá registrarlos en este espacio.
+              No se encontraron horarios para el espacio
+              y ciclo académico seleccionado.
             </p>
-            <button
-              type="button"
-              class="primary-button"
-              (click)="abrirFormularioHorario()">
-              Registrar primer horario
-            </button>
-          </div>
-        }
-      </section>
-    }
 
-    @if (vistaActiva() === 'solicitudes') {
-      <section class="schedule-section">
-        <div class="section-toolbar">
-          <div>
-            <h2>Solicitudes de modificación</h2>
-            <p>Revisá las solicitudes enviadas por los docentes para este espacio.</p>
-          </div>
-        </div>
+            @if (puedeRegistrar()) {
 
-        @if (mensajeValidacion()) {
-          <div
-            class="validation-message"
-            [class.error]="tipoMensaje() === 'error'"
-            [class.success]="tipoMensaje() === 'exito'">
-            <strong>
-              {{ tipoMensaje() === 'error' ? '⚠ Conflicto o error detectado' : '✓ Operación correcta' }}
-            </strong>
-            <p>{{ mensajeValidacion() }}</p>
-          </div>
-        }
+              <button
+                type="button"
+                class="primary-button"
+                [disabled]="procesando()"
+                (click)="abrirFormularioHorario()">
 
-        @if (solicitudesDelEspacio().length > 0) {
-          <div class="requests-list">
-            @for (solicitud of solicitudesDelEspacio(); track solicitud.id) {
-              <article class="request-card">
-                <div class="request-card-header">
-                  <div>
-                    <span class="request-number">SOL-{{ solicitud.id }}</span>
-                    <h3>{{ solicitud.docente }}</h3>
-                    <p>Solicitud recibida: {{ solicitud.fechaSolicitud }}</p>
-                  </div>
+                Registrar horario
 
-                  <span
-                    class="request-status"
-                    [class.pending]="solicitud.estado === 'Pendiente de revisión'"
-                    [class.approved]="solicitud.estado === 'Aprobada'"
-                    [class.rejected]="solicitud.estado === 'Rechazada'">
-                    {{ solicitud.estado }}
-                  </span>
-                </div>
+              </button>
 
-                <div class="request-comparison">
-                  <div>
-                    <span class="comparison-label">Horario actual</span>
-                    <strong>{{ solicitud.diaActual }}</strong>
-                    <p>
-                      {{ solicitud.horaInicioActual }} -
-                      {{ solicitud.horaFinActual }}
-                    </p>
-                  </div>
-
-                  <div class="comparison-arrow">→</div>
-
-                  <div>
-                    <span class="comparison-label">Horario solicitado</span>
-                    <strong>{{ solicitud.diaSolicitado }}</strong>
-                    <p>
-                      {{ solicitud.horaInicioSolicitada }} -
-                      {{ solicitud.horaFinSolicitada }}
-                    </p>
-                  </div>
-                </div>
-
-                <div class="request-reason">
-                  <strong>Motivo de la solicitud</strong>
-                  <p>{{ solicitud.motivo }}</p>
-                </div>
-
-                @if (solicitud.estado === 'Pendiente de revisión') {
-                  <div class="request-actions">
-                    <button
-                      type="button"
-                      class="reject-button"
-                      (click)="rechazarSolicitud(solicitud)">
-                      Rechazar
-                    </button>
-
-                    <button
-                      type="button"
-                      class="approve-button"
-                      (click)="aprobarSolicitud(solicitud)">
-                      Aprobar modificación
-                    </button>
-                  </div>
-                }
-              </article>
             }
+
           </div>
-        } @else {
-          <div class="empty-state">
-            <div class="empty-icon">▤</div>
-            <h3>No hay solicitudes todavía</h3>
-            <p>
-              Las solicitudes de modificación relacionadas con este espacio
-              aparecerán aquí.
-            </p>
-          </div>
+
         }
-      </section>
-    }
 
-    @if (vistaActiva() === 'historial') {
-      <section class="schedule-section">
-        <div class="section-toolbar">
-          <div>
-            <h2>Historial de movimientos</h2>
-            <p>Registro de las operaciones realizadas en este espacio.</p>
-          </div>
-        </div>
+      }
 
-        @if (historialDelEspacio().length > 0) {
-          <div class="history-list">
-            @for (movimiento of historialDelEspacio(); track movimiento.id) {
-              <article class="history-item">
-                <div class="history-marker"></div>
+    </section>
 
-                <div class="history-content">
-                  <div class="history-heading">
-                    <strong>{{ movimiento.descripcion }}</strong>
-                    <span>{{ movimiento.fecha }}</span>
-                  </div>
+    <div class="catalog-note">
 
-                  <p>{{ movimiento.detalle }}</p>
-                  <small>Responsable: {{ movimiento.responsable }}</small>
-                </div>
-              </article>
-            }
-          </div>
-        } @else {
-          <div class="empty-state">
-            <div class="empty-icon">▥</div>
-            <h3>Sin movimientos registrados</h3>
-            <p>
-              Las operaciones realizadas en este espacio se mostrarán
-              en esta sección.
-            </p>
-          </div>
-        }
-      </section>
-    }
+      <span class="note-icon">i</span>
+
+      <p>
+        Las solicitudes docentes de modificación y el historial
+        específico de movimientos institucionales todavía
+        están pendientes de integración.
+      </p>
+
+    </div>
 
     @if (mostrarFormularioHorario()) {
-      <div class="modal-overlay" (click)="cerrarFormularioHorario()">
+
+      <div
+        class="modal-overlay"
+        (click)="cerrarFormularioHorario()">
+
         <section
           class="schedule-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tituloFormularioHorario"
           (click)="$event.stopPropagation()">
 
           <div class="modal-header">
+
             <div>
-              <span class="section-eyebrow">NUEVO REGISTRO</span>
-              <h2>Registrar horario</h2>
-              <p>{{ espacio.nombre }}</p>
+
+              <span class="section-eyebrow">
+
+                {{ horarioSeleccionado()
+                  ? 'MODIFICACIÓN DE REGISTRO'
+                  : 'NUEVO REGISTRO' }}
+
+              </span>
+
+              <h2 id="tituloFormularioHorario">
+
+                {{ horarioSeleccionado()
+                  ? 'Modificar horario'
+                  : 'Registrar horario' }}
+
+              </h2>
+
+              <p>{{ espacio.nombre_espacio }}</p>
+
             </div>
 
             <button
               type="button"
               class="modal-close"
+              aria-label="Cerrar formulario"
+              [disabled]="procesando()"
               (click)="cerrarFormularioHorario()">
+
               ×
+
             </button>
+
           </div>
 
           @if (mensajeValidacion()) {
+
             <div
               class="validation-message"
               [class.error]="tipoMensaje() === 'error'"
               [class.success]="tipoMensaje() === 'exito'">
+
               <strong>
-                {{ tipoMensaje() === 'error' ? '⚠ Conflicto o error detectado' : '✓ Operación correcta' }}
+
+                {{ tipoMensaje() === 'error'
+                  ? '⚠ Error o conflicto detectado'
+                  : '✓ Operación correcta' }}
+
               </strong>
+
               <p>{{ mensajeValidacion() }}</p>
+
             </div>
+
           }
 
-          <form (ngSubmit)="registrarHorario($event)">
+          <form (ngSubmit)="guardarHorario()">
+
             <div class="form-grid">
+
               <label class="full-field">
+
                 Asignatura
+
                 <input
                   type="text"
                   name="asignatura"
                   [(ngModel)]="nuevoHorario.asignatura"
                   placeholder="Nombre de la asignatura"
+                  maxlength="120"
+                  [disabled]="procesando()"
                   required>
+
               </label>
 
-              <label>
-                Grupo
-                <input
-                  type="text"
-                  name="grupo"
-                  [(ngModel)]="nuevoHorario.grupo"
-                  placeholder="Ej. Grupo 01">
-              </label>
+              <label class="full-field">
 
-              <label>
-                Docente
+                Docente titular
+
                 <input
                   type="text"
                   name="docente"
                   [(ngModel)]="nuevoHorario.docente"
                   placeholder="Nombre del docente"
+                  maxlength="100"
+                  [disabled]="procesando()"
                   required>
+
               </label>
 
-              <label>
-                Día
-                <select name="dia" [(ngModel)]="nuevoHorario.dia">
-                  @for (dia of dias; track dia) {
-                    <option [value]="dia">{{ dia }}</option>
-                  }
-                </select>
-              </label>
+              <label class="full-field">
 
-              <label>
                 Ciclo académico
+
                 <select
-                  name="ciclo"
-                  [(ngModel)]="nuevoHorario.ciclo"
+                  name="idCiclo"
+                  [(ngModel)]="nuevoHorario.idCiclo"
+                  [disabled]="procesando() || !!horarioSeleccionado()"
                   required>
-                  @for (ciclo of ciclos; track ciclo) {
-                    <option [value]="ciclo">Ciclo {{ ciclo }}</option>
+
+                  <option [ngValue]="0" disabled>
+
+                    Selecciona un ciclo académico
+
+                  </option>
+
+                  @for (
+                    ciclo of ciclosDisponibles();
+                    track ciclo.id_ciclo
+                  ) {
+
+                    <option [ngValue]="ciclo.id_ciclo">
+
+                      {{ ciclo.nombre_ciclo }}
+
+                      ({{ ciclo.fecha_inicio }}
+                      — {{ ciclo.fecha_fin }})
+
+                    </option>
+
                   }
+
                 </select>
+
               </label>
 
-              <label>
-                Año académico
-                <select
-                  name="anio"
-                  [(ngModel)]="nuevoHorario.anio"
-                  required>
-                  @for (anio of aniosDisponibles; track anio) {
-                    <option [value]="anio">{{ anio }}</option>
+              <div class="full-field">
+
+                <fieldset>
+
+                  <legend>
+
+                    {{ horarioSeleccionado()
+                      ? 'Seleccionar día'
+                      : 'Seleccionar días de clase' }}
+
+                  </legend>
+
+                  @for (dia of dias; track dia.id) {
+
+                    <label>
+
+                      <input
+                        [type]="horarioSeleccionado()
+                          ? 'radio'
+                          : 'checkbox'"
+                        name="diaInstitucional"
+                        [value]="dia.id"
+                        [checked]="diaSeleccionado(dia.id)"
+                        [disabled]="procesando()"
+                        (change)="seleccionarDia(
+                          dia.id,
+                          $any($event.target).checked
+                        )">
+
+                      {{ dia.nombre }}
+
+                    </label>
+
                   }
-                </select>
-              </label>
+
+                </fieldset>
+
+              </div>
 
               <label>
+
                 Hora de inicio
+
                 <input
                   type="time"
                   name="horaInicio"
                   [(ngModel)]="nuevoHorario.horaInicio"
+                  min="07:00"
+                  max="16:00"
+                  [disabled]="procesando()"
                   required>
+
               </label>
 
               <label>
+
                 Hora de finalización
+
                 <input
                   type="time"
                   name="horaFin"
                   [(ngModel)]="nuevoHorario.horaFin"
+                  min="07:00"
+                  max="16:00"
+                  [disabled]="procesando()"
                   required>
+
               </label>
+
             </div>
 
-            <p class="form-note">
-              El horario se registrará únicamente dentro de este espacio.
-              El sistema validará que no existan cruces con otros horarios
-              del mismo ciclo académico y año, y que se respeten los horarios
-              institucionales establecidos.
-            </p>
+            <div class="catalog-note">
 
-            <div class="modal-actions">
-              <button
-                type="button"
-                class="secondary-button"
-                (click)="cerrarFormularioHorario()">
-                Cancelar
-              </button>
+              <span class="note-icon">i</span>
 
-              <button type="submit" class="primary-button">
-                Guardar horario
-              </button>
-            </div>
-          </form>
-        </section>
-      </div>
-    }
-
-    @if (mostrarFormularioSolicitud()) {
-      <div class="modal-overlay" (click)="cerrarFormularioSolicitud()">
-        <section
-          class="schedule-modal"
-          (click)="$event.stopPropagation()">
-
-          <div class="modal-header">
-            <div>
-              <span class="section-eyebrow">SOLICITUD DOCENTE</span>
-              <h2>Solicitar modificación</h2>
-              <p>{{ espacio.nombre }}</p>
-            </div>
-
-            <button
-              type="button"
-              class="modal-close"
-              (click)="cerrarFormularioSolicitud()">
-              ×
-            </button>
-          </div>
-
-          @if (horarioSeleccionado(); as horario) {
-            <div class="current-schedule">
-              <span>Horario institucional actual</span>
-              <strong>{{ horario.asignatura }}</strong>
               <p>
-                {{ horario.dia }} ·
-                {{ horario.horaInicio }} - {{ horario.horaFin }}
+
+                Jornada institucional permitida:
+
+                <strong>07:00–12:00</strong>
+
+                y
+
+                <strong>13:00–16:00</strong>.
+
+                De lunes a sábado.
+
               </p>
-            </div>
-          }
 
-          <form (ngSubmit)="registrarSolicitud($event)">
-            <div class="form-grid">
-              <label class="full-field">
-                Nombre del docente solicitante
-                <input
-                  type="text"
-                  name="docenteSolicitud"
-                  [(ngModel)]="solicitudCambio.docente"
-                  required>
-              </label>
-
-              <label>
-                Nuevo día solicitado
-                <select
-                  name="diaSolicitado"
-                  [(ngModel)]="solicitudCambio.diaSolicitado">
-                  @for (dia of dias; track dia) {
-                    <option [value]="dia">{{ dia }}</option>
-                  }
-                </select>
-              </label>
-
-              <label>
-                Nueva hora de inicio
-                <input
-                  type="time"
-                  name="horaInicioSolicitada"
-                  [(ngModel)]="solicitudCambio.horaInicioSolicitada"
-                  required>
-              </label>
-
-              <label>
-                Nueva hora de finalización
-                <input
-                  type="time"
-                  name="horaFinSolicitada"
-                  [(ngModel)]="solicitudCambio.horaFinSolicitada"
-                  required>
-              </label>
-
-              <label class="full-field">
-                Motivo de la modificación
-                <textarea
-                  name="motivo"
-                  [(ngModel)]="solicitudCambio.motivo"
-                  rows="3"
-                  placeholder="Explicá por qué necesitás modificar el horario..."
-                  required></textarea>
-              </label>
             </div>
 
             <p class="form-note">
-              La solicitud quedará pendiente de revisión. El horario actual
-              no cambiará hasta que el responsable apruebe la modificación.
+
+              El sistema validará que no existan traslapes
+              con otros horarios institucionales del mismo
+              espacio, día y ciclo académico.
+
+              @if (horarioSeleccionado()) {
+
+                El espacio y el ciclo académico original
+                se conservarán.
+
+              }
+
             </p>
 
             <div class="modal-actions">
+
               <button
                 type="button"
                 class="secondary-button"
-                (click)="cerrarFormularioSolicitud()">
+                [disabled]="procesando()"
+                (click)="cerrarFormularioHorario()">
+
                 Cancelar
+
               </button>
 
-              <button type="submit" class="primary-button">
-                Enviar solicitud
+              <button
+                type="submit"
+                class="primary-button"
+                [disabled]="procesando()">
+
+                {{ procesando()
+                  ? 'Guardando...'
+                  : horarioSeleccionado()
+                    ? 'Guardar cambios'
+                    : 'Guardar horario' }}
+
               </button>
+
             </div>
+
           </form>
+
         </section>
+
       </div>
+
     }
+
   }
 
 </div>

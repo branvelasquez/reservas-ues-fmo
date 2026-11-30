@@ -1,3 +1,4 @@
+
 using System.Text.Json.Serialization;
 using System.Security.Claims;
 using System.Text;
@@ -8,25 +9,71 @@ using Microsoft.OpenApi.Models;
 using ReservasApi.Data;
 using ReservasApi.Services;
 
-// Evita el error típico de Npgsql con DateTime.UtcNow vs timestamp without time zone
-AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+AppContext.SetSwitch(
+    "Npgsql.EnableLegacyTimestampBehavior", true
+);
 
-var builder = WebApplication.CreateBuilder(args);
+// Identificar comandos administrativos.
+var comando = args.Length > 0 ? args[0] : "";
+
+var esComandoAdministrativo =
+    comando == "listar-espacios" ||
+    comando == "crear-encargado" ||
+    comando == "integrar-catalogo";
+
+var builder = WebApplication.CreateBuilder(
+    esComandoAdministrativo ? Array.Empty<string>() : args
+);
 
 builder.Services.AddControllers().AddJsonOptions(o =>
 {
-    o.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+    o.JsonSerializerOptions.ReferenceHandler =
+        ReferenceHandler.IgnoreCycles;
 });
 
-builder.Services.AddControllers();
+// La sesión de PostgreSQL usa la zona horaria de El Salvador.
+// Los triggers usan CURRENT_DATE y LOCALTIME; el contenedor de Docker
+// trabaja en UTC y, sin este ajuste, rechazaría reservas válidas del
+// mismo día por la tarde (UTC-6). No modifica la estructura de la BD.
+var connectionString = builder.Configuration.GetConnectionString(
+    "DefaultConnection"
+) ?? "";
+
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    var csb = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+
+    if (string.IsNullOrWhiteSpace(csb.Timezone))
+    {
+        csb.Timezone = builder.Configuration["App:TimeZone"]
+            ?? "America/El_Salvador";
+    }
+
+    connectionString = csb.ConnectionString;
+}
+
 builder.Services.AddDbContext<ReservasDbContext>(opt =>
-    opt.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    opt.UseNpgsql(connectionString)
+);
+
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<IEmailService, EmailService>();
+
+// Nuevo servicio administrativo.
+builder.Services.AddScoped<EncargadosService>();
+builder.Services.AddScoped<CatalogoInicialService>();
+builder.Services.AddScoped<NotificacionesService>();
+
 builder.Services.AddEndpointsApiExplorer();
+
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Reservas UES FMO API", Version = "v1" });
+    c.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Reservas UES FMO API",
+        Version = "v1"
+    });
+
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Description = "JWT: Bearer {token}",
@@ -35,59 +82,243 @@ builder.Services.AddSwaggerGen(c =>
         Type = SecuritySchemeType.ApiKey,
         Scheme = "Bearer"
     });
+
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
-            new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } },
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
             Array.Empty<string>()
         }
     });
 });
 
-//cambio para alinear con AuthServices (usar mismas constantes/variables)
-var jwtKey = builder.Configuration["Jwt:Key"] ?? "UES_FMO_Reservas_Clave_Secreta_Minimo_32_Caracteres_2026";
-var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "ReservasApi";
-var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "ReservasClient";
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? "";
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(o =>
+if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
+    throw new InvalidOperationException("Configure Jwt__Key con al menos 32 bytes.");
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"]
+    ?? "ReservasApi";
+
+var jwtAudience = builder.Configuration["Jwt:Audience"]
+    ?? "ReservasClient";
+
+builder.Services.AddAuthentication(
+    JwtBearerDefaults.AuthenticationScheme
+)
+.AddJwtBearer(o =>
+{
+    o.TokenValidationParameters = new TokenValidationParameters
     {
-        o.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtIssuer,
-            ValidAudience = jwtAudience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-            RoleClaimType = ClaimTypes.Role
-        };
-    });
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+
+        ValidIssuer = jwtIssuer,
+        ValidAudience = jwtAudience,
+
+        IssuerSigningKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(jwtKey)
+        ),
+
+        RoleClaimType = ClaimTypes.Role
+    };
+});
 
 builder.Services.AddAuthorization();
 
-var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
-    ?? new[] { "http://localhost:4200", "http://127.0.0.1:4200" };
-builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-    p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+var origins = builder.Configuration
+    .GetSection("Cors:Origins")
+    .Get<string[]>()
+    ?? new[]
+    {
+        "http://localhost:4200",
+        "http://127.0.0.1:4200"
+    };
+
+builder.Services.AddCors(o =>
+    o.AddDefaultPolicy(p =>
+        p.WithOrigins(origins)
+         .AllowAnyHeader()
+         .AllowAnyMethod()
+    )
+);
 
 var app = builder.Build();
 
-// Asegurar datos mínimos (roles, carreras, áreas) para que el registro no falle
+// Ejecutar comandos administrativos sin iniciar el servidor web.
+if (esComandoAdministrativo)
+{
+    using var scope = app.Services.CreateScope();
+
+    var db = scope.ServiceProvider
+        .GetRequiredService<ReservasDbContext>();
+
+    var servicio = scope.ServiceProvider
+        .GetRequiredService<EncargadosService>();
+
+    try
+    {
+        if (!await db.Database.CanConnectAsync())
+        {
+            Console.WriteLine(
+                "No se pudo conectar a PostgreSQL."
+            );
+
+            Environment.ExitCode = 1;
+            return;
+        }
+
+        if (comando == "listar-espacios")
+        {
+            await servicio.MostrarEspaciosAsync();
+        }
+        else if (comando == "integrar-catalogo")
+        {
+            Console.WriteLine("Catalogo local de prueba: 8 espacios, 5 encargados.");
+            Console.WriteLine("Se concedera acceso a todas las carreras y areas existentes.");
+            Console.WriteLine("Los correos y el inventario no verificado son datos de prueba.");
+            Console.Write("Escriba SI para autorizar estos registros: ");
+            if (!string.Equals(Console.ReadLine()?.Trim(), "SI", StringComparison.OrdinalIgnoreCase)) return;
+            var nombres = new[] { "Mirian Rosales", "Encargado de Quimica", "Ing. Jazmin", "Encargado de Biologia", "Astrid Hernandez" };
+            var claves = new string[nombres.Length];
+            for (int i = 0; i < nombres.Length; i++)
+            {
+                Console.Write($"Contraseña de {nombres[i]} (minimo 12 caracteres): ");
+                claves[i] = LeerContrasena();
+                Console.Write("Confirmar contraseña: ");
+                if (claves[i] != LeerContrasena())
+                    throw new InvalidOperationException("Las contraseñas no coinciden. No se guardaron datos.");
+            }
+            await scope.ServiceProvider.GetRequiredService<CatalogoInicialService>().IntegrarCatalogoAsync(claves);
+        }
+        else if (comando == "crear-encargado")
+        {
+            await servicio.MostrarEspaciosAsync();
+
+            Console.WriteLine();
+            Console.WriteLine("REGISTRO DE ENCARGADO");
+            Console.WriteLine("--------------------------------");
+
+            Console.Write("Nombre completo: ");
+            string nombre = Console.ReadLine() ?? "";
+
+            Console.Write("Correo institucional: ");
+            string correo = Console.ReadLine() ?? "";
+
+            Console.Write("ID del espacio: ");
+
+            if (!int.TryParse(
+                Console.ReadLine(), out int idEspacio
+            ) || idEspacio <= 0)
+            {
+                Console.WriteLine("ID de espacio invalido.");
+                return;
+            }
+
+            var espacio = await db.Set<ReservasApi.Models.EspacioModel>()
+                .AsNoTracking()
+                .Include(e => e.Encargado)
+                .FirstOrDefaultAsync(
+                    e => e.IdEspacio == idEspacio
+                );
+
+            if (espacio == null)
+            {
+                Console.WriteLine("El espacio no existe.");
+                return;
+            }
+
+            Console.Write("Contraseña: ");
+            string contrasena = LeerContrasena();
+
+            Console.Write("Confirmar contraseña: ");
+            string confirmacion = LeerContrasena();
+
+            if (contrasena != confirmacion)
+            {
+                Console.WriteLine(
+                    "Las contraseñas no coinciden."
+                );
+                return;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("CONFIRMAR REGISTRO");
+            Console.WriteLine("--------------------------------");
+
+            Console.WriteLine($"Nombre: {nombre}");
+            Console.WriteLine($"Correo: {correo}");
+            Console.WriteLine("Rol: Encargado");
+            Console.WriteLine($"Espacio: {espacio.Nombre}");
+
+            Console.WriteLine(
+                $"Encargado actual: {espacio.Encargado?.Nombre}"
+            );
+
+            Console.WriteLine();
+            Console.WriteLine(
+                "Esta operacion reemplazara al encargado asignado al espacio."
+            );
+
+            Console.Write(
+                "Escriba SI para confirmar: "
+            );
+
+            string respuesta = Console.ReadLine() ?? "";
+
+            if (respuesta.Trim().ToUpperInvariant() != "SI")
+            {
+                Console.WriteLine("Operacion cancelada.");
+                return;
+            }
+
+            await servicio.CrearEncargadoAsync(
+                nombre,
+                correo,
+                contrasena,
+                idEspacio,
+                espacio.IdEncargado
+            );
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Error: {ex.Message}");
+        Environment.ExitCode = 1;
+    }
+
+    return;
+}
+
+// Verificar la conexion y los datos minimos.
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<ReservasDbContext>();
+    var db = scope.ServiceProvider
+        .GetRequiredService<ReservasDbContext>();
+
     try
     {
         if (await db.Database.CanConnectAsync())
         {
             Console.WriteLine("OK PostgreSQL conectado");
+
             await SeedMinimoAsync(db);
         }
         else
         {
-            Console.WriteLine("WARN No se pudo conectar a PostgreSQL");
+            Console.WriteLine(
+                "WARN No se pudo conectar a PostgreSQL"
+            );
         }
     }
     catch (Exception ex)
@@ -98,38 +329,118 @@ using (var scope = app.Services.CreateScope())
 
 static async Task SeedMinimoAsync(ReservasDbContext db)
 {
-    // Roles
+    // Roles.
     if (!await db.Roles.AnyAsync())
     {
         db.Roles.AddRange(
-            new ReservasApi.Models.RolModel { IdRol = 1, NombreRol = "estudiante" },
-            new ReservasApi.Models.RolModel { IdRol = 2, NombreRol = "docente" },
-            new ReservasApi.Models.RolModel { IdRol = 3, NombreRol = "encargado" });
+            new ReservasApi.Models.RolModel
+            {
+                IdRol = 1,
+                NombreRol = "estudiante"
+            },
+
+            new ReservasApi.Models.RolModel
+            {
+                IdRol = 2,
+                NombreRol = "docente"
+            },
+
+            new ReservasApi.Models.RolModel
+            {
+                IdRol = 3,
+                NombreRol = "encargado"
+            }
+        );
+
         await db.SaveChangesAsync();
+
         Console.WriteLine("Seed: roles creados");
     }
 
-    // Carreras
+    // Carreras.
     if (!await db.Carreras.AnyAsync())
     {
         db.Carreras.AddRange(
-            new ReservasApi.Models.CarreraModel { Nombre = "Ingeniería de Sistemas Informáticos" },
-            new ReservasApi.Models.CarreraModel { Nombre = "Ingeniería Industrial" },
-            new ReservasApi.Models.CarreraModel { Nombre = "Licenciatura en Informática" });
+            new ReservasApi.Models.CarreraModel
+            {
+                Nombre = "Ingeniería de Sistemas Informáticos"
+            },
+
+            new ReservasApi.Models.CarreraModel
+            {
+                Nombre = "Ingeniería Industrial"
+            },
+
+            new ReservasApi.Models.CarreraModel
+            {
+                Nombre = "Licenciatura en Informática"
+            }
+        );
+
         await db.SaveChangesAsync();
+
         Console.WriteLine("Seed: carreras creadas");
     }
 
-    // Áreas
+    // Areas academicas.
     if (!await db.AreasAcademicas.AnyAsync())
     {
         db.AreasAcademicas.AddRange(
-            new ReservasApi.Models.AreaAcademicaModel { Nombre = "Área de Informática" },
-            new ReservasApi.Models.AreaAcademicaModel { Nombre = "Área de Ingeniería" },
-            new ReservasApi.Models.AreaAcademicaModel { Nombre = "Área de Ciencias Básicas" });
+            new ReservasApi.Models.AreaAcademicaModel
+            {
+                Nombre = "Área de Informática"
+            },
+
+            new ReservasApi.Models.AreaAcademicaModel
+            {
+                Nombre = "Área de Ingeniería"
+            },
+
+            new ReservasApi.Models.AreaAcademicaModel
+            {
+                Nombre = "Área de Ciencias Básicas"
+            }
+        );
+
         await db.SaveChangesAsync();
+
         Console.WriteLine("Seed: áreas creadas");
     }
+}
+
+// Leer una contraseña sin mostrar sus caracteres.
+static string LeerContrasena()
+{
+    var contrasena = new StringBuilder();
+
+    while (true)
+    {
+        var tecla = Console.ReadKey(true);
+
+        if (tecla.Key == ConsoleKey.Enter)
+        {
+            Console.WriteLine();
+            break;
+        }
+
+        if (tecla.Key == ConsoleKey.Backspace)
+        {
+            if (contrasena.Length > 0)
+            {
+                contrasena.Length--;
+
+                Console.Write("\b \b");
+            }
+        }
+        else if (!char.IsControl(tecla.KeyChar))
+        {
+            contrasena.Append(tecla.KeyChar);
+
+            Console.Write("*");
+        }
+    }
+
+    return contrasena.ToString();
 }
 
 if (app.Environment.IsDevelopment())
@@ -142,4 +453,5 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
 app.Run();
