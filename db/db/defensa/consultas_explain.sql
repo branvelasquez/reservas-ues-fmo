@@ -1,6 +1,6 @@
--- NOTA: Estas consultas no venían incluidas en el proyecto;
--- Solo lectura: no modifican datos.
--- Cambiar el 6 por el id del espacio que corresponda.
+-- Estas consultas no venían incluidas en el proyecto
+-- Solo lectura, os ea no modifican datos
+-- Cambiar el 1 por el id del espacio que corresponda si es otro
 
 -- ver los ids de los espacios
 SELECT id_espacio, nombre FROM espacio ORDER BY id_espacio;
