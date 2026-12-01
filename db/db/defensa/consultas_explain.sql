@@ -22,6 +22,7 @@ SELECT id_solicitud
 FROM solicitud
 WHERE asignatura = 'Programación para Internet';
 
--- funcion de conflictos: usa los indices de solicitud, bloqueo y horario
+-- funcion de conflictos: usa los indices de solicitud y horario_institucional
+-- bloqueo no tiene indice (tiene pocas filas); en esa tabla hace Seq Scan
 EXPLAIN
 SELECT * FROM fn_conflictos_espacio(1, '2026-12-03', '08:00', '10:00');
