@@ -1,4 +1,4 @@
--- Estas consultas no venían incluidas en el proyecto
+-- Estas consultas no venían incluidas en el proyecto;
 -- Solo lectura, os ea no modifican datos
 -- Cambiar el 1 por el id del espacio que corresponda si es otro
 
@@ -22,7 +22,6 @@ SELECT id_solicitud
 FROM solicitud
 WHERE asignatura = 'Programación para Internet';
 
--- funcion de conflictos: usa los indices de solicitud y horario_institucional
--- bloqueo no tiene indice (tiene pocas filas); en esa tabla hace Seq Scan
+-- funcion de conflictos: usa los indices de solicitud, bloqueo y horario
 EXPLAIN
 SELECT * FROM fn_conflictos_espacio(1, '2026-12-03', '08:00', '10:00');
